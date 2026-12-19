@@ -188,7 +188,7 @@ const sample = {
   assert.equal(w.document.querySelectorAll('#infoHowSteps li').length,4);
   assert.match(w.document.querySelector('#infoHowTitle').textContent,/Как оформить/);
   assert.equal(w.document.querySelectorAll('#infoHowSteps strong').length,4);
-  assert.equal(w.document.querySelectorAll('.info-faq details').length,4);
+  assert.equal(w.document.querySelectorAll('.info-faq details').length,5);
   assert.equal(w.document.querySelectorAll('.info-faq details[open]').length,0,'details are initially collapsed');
   assert.match(w.document.querySelector('#infoReceiptDescription').textContent,/5 МБ/);
   w.document.querySelector('.info-faq details').open=true;
@@ -218,6 +218,7 @@ const sample = {
   assert.equal(w.document.querySelector('.detail-sale-info del').textContent,'$200.00');
   assert.match(w.document.querySelector('#termsSummary').textContent,/7–10/);
   assert.match(w.document.querySelector('#sizeGuide').textContent,/almashtirilmaydi|не обменивается/);
+  assert.equal(w.document.querySelectorAll('#colorOptions button img').length,2,'Show only explicitly mapped color photos');
   w.document.querySelector('[data-detail-color="1"]').click();
   assert.equal(w.document.querySelector('#detailMainImage').src,sample.images[1],'color selects explicitly mapped photo');
   assert.equal(w.document.querySelector('.detail-thumb.active').dataset.detailImage,'1');

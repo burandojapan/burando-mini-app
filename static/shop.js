@@ -28,7 +28,7 @@ window.BurandoShop = (()=>{
     fetch('/api/shop/event',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({source,kind,sku}),
       keepalive:true,signal:AbortSignal.timeout(90000)}).catch(()=>{});
   };
-  function help(p,label) {
+  function help(p,label,photo=false) {
     const dst=new URL('https://t.me/burando_admin');
     if(!p){
       dst.searchParams.set('text',tr('Assalomu alaykum! Shu modelning narxi va mavjudligini bilmoqchiman.','Здравствуйте! Хочу уточнить цену и наличие этой модели.'));
@@ -36,7 +36,8 @@ window.BurandoShop = (()=>{
     }
     const chosen=p===detailProduct? [detailSize,color(colors(p)[detailColorIndex])].filter(Boolean):[];
     dst.searchParams.set('text',tr('Assalomu alaykum! ','Здравствуйте! ')+[p?.id,p?.title_uz,...chosen].filter(Boolean).join(' · ')+
-      tr(' — o‘lchami va mavjudligini tekshirib bera olasizmi?',' — поможете уточнить размер и наличие?'));
+      (photo?tr(' — shu rangdagi mahsulotning suratini yubora olasizmi?',' — пришлите, пожалуйста, фото модели в этом цвете.'):
+        tr(' — o‘lchami va mavjudligini tekshirib bera olasizmi?',' — поможете уточнить размер и наличие?')));
     const a=link(dst.href,label);a.onclick=()=>event('help');return a;
   }
   function prepare(list){
@@ -98,7 +99,7 @@ window.BurandoShop = (()=>{
     $('#selectedColorText').textContent=c?color(c):T[lang].selectColor;
     warning.hidden=!c||!!p.color_images?.[c];
     warning.replaceChildren();
-    if(!warning.hidden)warning.append(el('span','',tr('Bu rangning alohida surati yo‘q. Galereyadagi surat namunadir.','У этого цвета нет отдельного фото. В галерее показан образец.')),help(p,tr('Rasmni so‘rash ↗','Уточнить цвет ↗')));
+    if(!warning.hidden)warning.append(el('span','',tr('Bu rangning alohida surati yo‘q. Galereyadagi surat namunadir.','У этого цвета нет отдельного фото. В галерее показан образец.')),help(p,tr('Rasmni so‘rash ↗','Запросить фото ↗'),true));
     $('.detail-main-img-wrap').classList.toggle('shop-sample',!warning.hidden);
     const different=c&&p.color_images?.[c]&&p.images[detailImageIndex]!==p.color_images[c];
     $('#detailBadge').textContent=!warning.hidden?tr('Namuna','Образец'):different?tr('Tanlov · ','Выбрано · ')+color(c):'🇯🇵 '+badge(p);
@@ -144,6 +145,15 @@ window.BurandoShop = (()=>{
   function detail(){
     const p=detailProduct;if(!p)return;
     terms();guide();selection();
+    // A phone may show only the options when the main photo changes above the fold.
+    for(const btn of document.querySelectorAll('#colorOptions [data-detail-color]')){
+      const c=colors(p)[Number(btn.dataset.detailColor)],src=p.color_images?.[c];
+      if(!src)continue;
+      const photo=el('img');
+      photo.alt='';photo.decoding='async';photo.referrerPolicy='no-referrer';
+      photo.onerror=()=>photo.remove();
+      photo.src=src;btn.prepend(photo);
+    }
     reviewSection($('#productReviews'),feedbackRows.filter(r=>r.sku===p.id));
     const related=$('#relatedPicks');related.replaceChildren();
     const group=q=>['oncloud','shoes'].includes(q.category)?'shoes':q.category;

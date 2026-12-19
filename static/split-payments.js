@@ -8,7 +8,7 @@
       await this.loadSplitQuote();
       throw Error(this.text('Hisob yangilandi. Summalarni tekshirib, yana tasdiqlang.','Расчёт обновлён. Проверьте суммы и подтвердите снова.'));
     }
-    if (Number(quote.total_usd)!==Number(total)) throw Error(this.text('Savat o‘zgardi','Корзина изменилась'));
+    if (Math.round(Number(quote.total_usd)*100)!==Math.round(Number(total)*100)) throw Error(this.text('Savat o‘zgardi','Корзина изменилась'));
     return quote;
   };
   V7.loadSplitQuote = async function() {

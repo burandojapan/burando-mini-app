@@ -25,7 +25,7 @@
     body.append(g,el('p',`${d.from_day} dan boshlab, Toshkent vaqti. Kirishlar va bosishlar takrorlanishi mumkin. Buyurtmalar hisobida bekor qilingan hamda admin va test akkauntlaridagi buyurtmalar chiqarib tashlangan.`,'help'));
     body.append(el('h3','Kirish manbalari'));
     for(const [src,txt] of [['instagram','Instagram'],['telegram','Telegram'],['direct','Bevosita yoki noma’lum']]){
-      body.append(el('p',`${txt} · ${count('visit',src)} kirish · ${count('basket',src)} savatga qo‘shish · ${count('order',src)} buyurtma yuborish`,'help'));
+      body.append(el('p',`${txt} · ${count('visit',src)} kirish · ${count('view',src)} ko‘rish · ${count('basket',src)} savatga qo‘shish · ${count('checkout',src)} rasmiylashtirish · ${count('order',src)} buyurtma yuborish`,'help'));
     }
     body.append(el('p',`Kursni olishda xato · ${count('quote_error')}     Yordam uchun bosish · ${count('help')}     Sevimlilarga · ${count('favorite')}`,'help'));
     body.append(el('h3','Ko‘p ko‘rilgan mahsulotlar'));
@@ -45,7 +45,7 @@
     };
     src.add(new Option('Instagram','instagram'));src.add(new Option('Telegram','telegram'));
     const makeLink=()=>{if(!model.value){url.value='';return;}const u=new URL('https://burando-japan.pages.dev/');u.searchParams.set('product',model.value);u.searchParams.set('utm_source',src.value);url.value=u.href;};
-    src.onchange=model.onchange=makeLink;
+    src.onchange=model.onchange=()=>{copy.textContent='Havolani nusxalash';makeLink();};
     details.ontoggle=()=>{if(details.open){populate();makeLink();}};
     const copy=el('button','Havolani nusxalash','secondary');copy.type='button';
     copy.onclick=async()=>{makeLink();try{await navigator.clipboard.writeText(url.value);copy.textContent='Nusxalandi';}catch{url.select();}};

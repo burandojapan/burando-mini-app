@@ -26,8 +26,17 @@
     shoes: "Oyoq kiyim",
     watches: "Soatlar",
     clothes: "Kiyim",
+    kids: "Bolalar",
     beauty: "Kosmetika",
     accessories: "Aksessuarlar",
+  };
+  const categoryKeys = new Map([
+    ["clothing","clothes"], ["kiyim","clothes"], ["oyoq kiyim","shoes"], ["soat","watches"],
+    ["aksessuar","accessories"], ["aksessuarlar","accessories"], ["kosmetika","beauty"]
+  ]);
+  const categoryKey = raw => {
+    const value = String(raw || "").trim().toLowerCase();
+    return categoryKeys.get(value) || value;
   };
   const state = {
     tab: "overview",
@@ -202,7 +211,7 @@
       .map(([v, n]) => `<option value="${v}">${n}</option>`)
       .join(
         "",
-      )}</select></label><label>Holati<select id="adminProductStatus"><option value="">Barchasi</option><option value="active">Saytda</option><option value="hidden">Yashirilgan</option><option value="missing">USD narxi yo‘q</option><option value="sale">Aksiya belgilangan</option></select></label>`,
+      )}</select></label><label>Holati<select id="adminProductStatus"><option value="">Barchasi</option><option value="active">Saytda</option><option value="hidden">Yashirilgan</option><option value="missing">USD narxi yo‘q</option><option value="photos">Rang surati yetishmaydi</option><option value="sale">Aksiya belgilangan</option></select></label>`,
   );
   controls(
     "orders",
@@ -415,6 +424,12 @@
     if (tab === "orders") loadOrders();
     if (tab === "banners") $("v7LoadBanners").click();
   };
+  function missingPhotos(p) {
+    if (p.active === false) return [];
+    const colors = valueList(p.colors), images = valueList(p.images);
+    if (colors.length <= 1) return [];
+    return colors.filter(c => !p.color_images?.[c] || !images.includes(p.color_images[c]));
+  }
   renderProducts = function () {
     const root = $("productsList");
     root.replaceChildren();
@@ -424,11 +439,12 @@
     const filtered = products.filter(
       (p) =>
         `${p.name} ${p.code}`.toLowerCase().includes(q) &&
-        (!cat || p.category === cat) &&
+        (!cat || categoryKey(p.category) === cat) &&
         (!status ||
           (status === "active" && p.active !== false) ||
           (status === "hidden" && p.active === false) ||
           (status === "missing" && !(p.price > 0)) ||
+          (status === "photos" && missingPhotos(p).length > 0) ||
           (status === "sale" && p.sale_price != null)),
     );
     if (!filtered.length) {
@@ -449,13 +465,20 @@
       card.className = "item admin-product";
       const images = valueList(p.images),
         src = images[0];
-      card.innerHTML = `<div class="productRow">${src && /^https:\/\//.test(src) ? `<img src="${esc(src)}" alt="" loading="lazy">` : '<div class="image-placeholder">Rasm yo‘q</div>'}<div class="grow"><div class="meta">${esc(p.code)} · ${esc(categories[p.category] || p.category)}</div><h3>${esc(p.name)}</h3><strong>${money(p.price)}</strong><div class="meta">Checkout: CBU kursi · 50/50</div></div></div>`;
+      card.innerHTML = `<div class="productRow">${src && /^https:\/\//.test(src) ? `<img src="${esc(src)}" alt="" loading="lazy">` : '<div class="image-placeholder">Rasm yo‘q</div>'}<div class="grow"><div class="meta">${esc(p.code)} · ${esc(categories[categoryKey(p.category)] || p.category)}</div><h3>${esc(p.name)}</h3><strong>${money(p.price)}</strong><div class="meta">Checkout: CBU kursi · 50/50</div></div></div>`;
       card.append(
         statusPill(p.active === false ? "hidden" : "active", {
           hidden: "Yashirilgan",
           active: "Saytda",
         }),
       );
+      const gaps = missingPhotos(p);
+      if (gaps.length) {
+        const note = document.createElement("p");
+        note.className = "help";
+        note.textContent = "Surat kerak · " + gaps.join(", ");
+        card.append(note);
+      }
       if (p.sale_price != null) {
         const badge = document.createElement("span");
         badge.className = "status-pill";
@@ -503,7 +526,7 @@
       return;
     }
     const live = orders.filter((o) => o.order_status !== "cancelled"),
-      paid = orders.filter((o) => o.payment_status === "paid");
+      paid = live.filter((o) => o.payment_status === "paid");
     const attention = live.filter((o) =>
       ["receipt_submitted", "under_review"].includes(o.payment_status),
     );
@@ -537,6 +560,18 @@
       ),
     );
     if (state.productsReady) {
+      const gaps = products.map(missingPhotos).filter(list=>list.length);
+      if (gaps.length) {
+        const count = gaps.reduce((n, list) => n + list.length, 0);
+        tasks.append(task(`${gaps.length} ta mahsulotda ${count} ta rang surati yetishmaydi →`, () => {
+          $("adminProductSearch").value = "";
+          $("adminProductCategory").value = "";
+          $("adminProductStatus").value = "photos";
+          state.productPage = 1;
+          switchTab("products");
+          renderProducts();
+        }));
+      }
       const missing = products.filter(
         (p) => p.active !== false && !(p.price > 0),
       ).length;
@@ -1034,7 +1069,7 @@
   const help = document.createElement("p");
   help.className = "help";
   help.textContent =
-    "Dollar va so‘m narxlarini o‘zingiz belgilang. Kurs orqali o‘zgarmaydi.";
+    "USD narxiga Yaponiyadan O‘zbekistongacha yetkazishni qo‘shing. Mahalliy yetkazish alohida. So‘mdagi 50/50 to‘lovni tizim CBU kursida hisoblaydi.";
   prices.append(help);
   const sale = document.createElement("details");
   sale.className = "sale-editor";
@@ -1112,6 +1147,16 @@
       "Mahsulotni tahrirlash · " + $("editingCode").value;
     sale.open = !!$("pSalePrice").value;
     const p = products.find((p) => p.code === $("editingCode").value);
+    if (p?.category && !$("pCategory").value) {
+      // Preserve the original category of imported items even on a photo-only edit.
+      const option = document.createElement("option");
+      option.value = p.category;
+      option.textContent = categories[categoryKey(p.category)] || p.category;
+      option.hidden = true;
+      $("pCategory").append(option);
+      $("pCategory").value = p.category;
+    }
+    $("pDescription").value = p?.description_uz || p?.description || "";
     $("pDescriptionRu").value = p?.description_ru || "";
     form.scrollIntoView?.({ block: "start", behavior: "smooth" });
   };

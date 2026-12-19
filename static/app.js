@@ -279,14 +279,17 @@ function matchesCatalogCategory(p, category) {
   return category === "shoes" && p.category === "oncloud";
 }
 
+function catalogText(value) {
+  return value.toLowerCase().replace(/[‘’ʻʼ`'´]/g,'').replace(/ё/g,'е').replace(/[-–|_/]+/g,' ').trim();
+}
 function renderProducts() {
-  const q = $("#search").value.trim().toLowerCase();
+  const terms = catalogText($("#search").value).split(/\s+/).filter(Boolean);
   const t = T[lang];
 
   const list = products.filter(p => {
     const categoryMatch = matchesCatalogCategory(p, activeCategory);
-    const text = `${title(p)} ${desc(p)} ${p.title_uz} ${p.id} ${p.brand || ""} ${p.searchExtras || ""}`.toLowerCase();
-    return categoryMatch && (!q || text.includes(q));
+    const text = catalogText(`${title(p)} ${desc(p)} ${p.title_uz} ${p.id} ${p.brand || ""} ${p.searchExtras || ""}`);
+    return categoryMatch && terms.every(term=>text.includes(term));
   });
 
   $("#products").innerHTML = list.length ? list.map(p => `
@@ -631,7 +634,7 @@ function renderOrders(orders) {
     const items = (o.items || []).map(i => `
       <div class="order-item">
         ${i.image ? `<img src="${escAttr(i.image)}" alt="">` : ""}
-        <div><b>${esc(i.product_code)}</b><span>${esc(i.title)}</span><small>${i.size ? `${t.size}: ${esc(i.size)} · ` : ""}${i.color ? `${t.color}: ${esc(i.color)} · ` : ""}× ${i.qty}</small></div>
+        <div><b>${esc(i.product_code)}</b><span>${esc(i.title)}</span><small>${i.size ? `${t.size}: ${esc(i.size)} · ` : ""}${i.color ? `${t.color}: ${esc(window.BurandoShop?.color(i.color)||i.color)} · ` : ""}× ${i.qty}</small></div>
       </div>`).join("");
     const status = t.statuses[o.order_status] || o.order_status;
     return `<section class="order-card">

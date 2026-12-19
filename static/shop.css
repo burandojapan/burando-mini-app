@@ -40,6 +40,10 @@ body.search-mode :is(#benefits,#collections,#savedBasket,#shopReviews) {display:
 .variant-block {scroll-margin:80px 0}
 #photoWarning {margin:10px 0}
 #photoWarning span{display:block}
+#colorOptions .variant-btn{display:inline-flex;align-items:center;gap:8px;max-width:100%;padding:6px 11px;overflow-wrap:anywhere}
+#colorOptions .variant-btn img{width:36px;height:42px;border-radius:5px;object-fit:contain;background:white;flex:none}
+#colorOptions .variant-btn.active{box-shadow:inset 0 0 0 1px #293b4a}
+#colorOptions .variant-btn:focus-visible{outline:3px solid #9c6600;outline-offset:2px}
 .detail-main-img-wrap.shop-sample img{opacity:.68}
 .shop-link,.review-form .shop-link {display:inline-flex;align-items:center;justify-content:flex-start;min-height:40px;line-height:1.25;font-weight:700;font-size:13px;color:#105786;text-decoration:underline;text-underline-offset:3px;margin-right:8px}
 #productSupport .shop-link{padding:10px 14px;min-height:44px;background:#eef5f9;border-radius:10px;text-decoration:none}
