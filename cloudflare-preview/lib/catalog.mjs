@@ -58,11 +58,16 @@ export async function handleApi(request, env, fetcher = fetch) {
   if (typeof key !== 'string' || !key.startsWith('sb_publishable_')) return json({detail:'TEST catalog is not configured'},503);
   const url = new URL('/rest/v1/products',STAGING_URL);
   url.search = new URLSearchParams({select:PRODUCT_COLUMNS,active:'eq.true',order:'id.desc',limit:'1000'});
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 10000);
   try {
-    const upstream = await fetcher(url,{method:'GET',headers:{apikey:key,accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(10000)});
-    if (!upstream.ok) throw Error('Catalog unavailable');
+    // Older Workers runtimes reject redirect: 'error' before sending a request.
+    // Inspect the response directly and never forward the catalog key to another host.
+    const upstream = await fetcher(url.href,{method:'GET',headers:{apikey:key,accept:'application/json'},redirect:'manual',signal:controller.signal});
+    if (upstream.status !== 200) throw Error('Catalog unavailable');
     const rows = await upstream.json();
     if (!Array.isArray(rows)) throw Error('Invalid catalog');
     return json(rows.filter(row=>row.active===true).map(row=>normalizeProduct(row)));
   } catch { return json({detail:'TEST catalog temporarily unavailable'},503); }
+  finally { clearTimeout(timer); }
 }

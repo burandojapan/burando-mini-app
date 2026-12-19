@@ -2,3 +2,5 @@ dist/
 .dev.vars
 .env
 .wrangler/
+*.zip
+__pycache__/

@@ -3,3 +3,5 @@
 .renderless-test #v7Loading strong,.renderless-test #v7Loading p:not(#v7LoadMessage) { display:none; }
 .renderless-test #v7Loading[hidden] { display:none !important; }
 .renderless-test #v7Loading p { margin:0; }
+/* The normal receipt instructions do not apply to a read-only catalog. */
+.renderless-test .market-note { display:none; }

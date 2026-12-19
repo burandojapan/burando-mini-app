@@ -12,8 +12,29 @@ and banners APIs return deliberately empty TEST data. No real customer data
 is copied. Product rows use the existing active-product RLS policy; no change
 to either database, existing Render service, Telegram bot, main or develop.
 
-## Cloudflare Pages
-Create a new Pages project using the repository, NOT the production service.
+## Deployed TEST site
+
+[Open BURANDO TEST](https://burando-mini-test.pages.dev/) on Cloudflare Pages.
+The project `burando-mini-test` uses Direct Upload. Git commits do not publish
+automatically. The primary domain of this project serves only the TEST app.
+The existing Telegram menu and production service stay separate.
+
+To rebuild the upload locally, set `STAGING_SUPABASE_PUBLISHABLE_KEY` in the
+process environment using the public key from **BURANDO V7 STAGING**.
+Use Node 20+ and Python 3.10+ from the repository root.
+
+```sh
+python3 cloudflare-preview/direct_upload.py cloudflare-preview/burando-mini-test.zip
+```
+
+The script builds the customer assets, runs the tests, and creates a ZIP with
+the read-only handler in `_worker.js`. It packages the publishable key in the
+server module only. A Pages runtime variable of the same name takes precedence.
+Keep generated archives out of Git. Never supply a service-role or LIVE key.
+For updates, select the **burando-mini-test** project in Pages, choose
+**Create deployment**, upload this ZIP, and verify the TEST URL after deployment.
+
+## Optional Git-based deployment in a separate Pages project
 
 - Branch: `test/renderless-cloudflare`
 - Root directory: `cloudflare-preview`
