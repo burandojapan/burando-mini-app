@@ -34,27 +34,44 @@ def install(app, ns):
             async with httpx.AsyncClient(timeout=8, follow_redirects=False) as client:
                 home, health, bridge = await asyncio.gather(
                     client.get(ENTRY), client.get(ENTRY+'api/health'), client.get(ENTRY+'live-store.js?v=1'))
-            ready=(home.status_code == health.status_code == bridge.status_code == 200
-                   and 'id="checkoutForm"' in home.text and 'renderlessTestNotice' not in home.text
-                   and health.json() == {'ok':True,'environment':'production','storefront':'burando-japan','version':1}
-                   and 'javascript' in bridge.headers.get('content-type','')
-                   and 'window.BurandoLiveStore' in bridge.text)
-        except (httpx.HTTPError, ValueError): pass
+            ok_home = (home.status_code == 200 and 'id="checkoutForm"' in home.text
+                       and 'renderlessTestNotice' not in home.text)
+            ok_bridge = (bridge.status_code == 200 and 'javascript' in bridge.headers.get('content-type','')
+                         and 'window.BurandoLiveStore' in bridge.text)
+            try:
+                ok_health = health.status_code == 200 and health.json() == {
+                    'ok': True, 'environment': 'production', 'storefront': 'burando-japan', 'version': 1}
+            except ValueError:
+                ok_health = False
+            ready = ok_home and ok_bridge and ok_health
+            if not ready:
+                log.warning('BURANDO readiness home=%d/%s health=%d/%s bridge=%d/%s',
+                            home.status_code, ok_home, health.status_code, ok_health, bridge.status_code, ok_bridge)
+        except (httpx.HTTPError, ValueError) as exc:
+            log.warning('BURANDO readiness failed: %s', type(exc).__name__)
         cdn.update(ready=ready,until=time.monotonic()+(300 if ready else 5))
         return ready
 
     async def telegram(method, body):
         if not ns.BOT_TOKEN:
             raise HTTPException(503, 'Telegram unavailable')
+        status = 0
         try:
             async with httpx.AsyncClient(timeout=8) as client:
                 response=await client.post('https://api.telegram.org/bot'+ns.BOT_TOKEN+'/'+method,json=body)
+            status = response.status_code
             data=response.json()
             if not response.is_success or not data.get('ok'):
                 raise ValueError()
             return data['result']
-        except (httpx.HTTPError, ValueError, KeyError, TypeError):
+        except (httpx.HTTPError, ValueError, KeyError, TypeError) as exc:
+            log.warning('BURANDO menu call failed: %s status=%d kind=%s', method, status, type(exc).__name__)
             raise HTTPException(503, 'Telegram unavailable') from None
+
+    def is_target(menu):
+        # Telegram may canonicalize the root URL with or without its trailing slash.
+        return (menu.get('type') == 'web_app'
+                and menu.get('web_app', {}).get('url') in (ENTRY, ENTRY.rstrip('/')))
 
     async def repair(chat_id=None):
         async with lock:
@@ -63,19 +80,23 @@ def install(app, ns):
             if identity['until'] < time.monotonic():
                 me=await telegram('getMe',{})
                 if str(me.get('username','')).lower() != 'burando_news_bot':
+                    log.warning('BURANDO bot identity mismatch')
                     raise HTTPException(503, 'Unexpected live bot; menu unchanged')
                 identity['until']=time.monotonic()+300
             body={'chat_id':chat_id} if chat_id else {}
             menu=await telegram('getChatMenuButton',body)
             if menu.get('type') == 'default' and chat_id:
                 return False  # This chat inherits the canonical default.
-            if menu.get('type')=='web_app' and menu.get('web_app',{}).get('url')==ENTRY:
+            if is_target(menu):
                 return False
             await telegram('setChatMenuButton',{**body,'menu_button':{'type':'web_app','text':'🛍 Katalog','web_app':{'url':ENTRY}}})
-            confirmed = await telegram('getChatMenuButton',body)
-            if confirmed.get('type') != 'web_app' or confirmed.get('web_app',{}).get('url') != ENTRY:
-                raise HTTPException(503, 'Menu verification failed')
-            return True
+            for delay in (0, 1, 3):
+                if delay:
+                    await asyncio.sleep(delay)
+                if is_target(await telegram('getChatMenuButton',body)):
+                    return True
+            log.warning('BURANDO menu readback differs from requested target')
+            raise HTTPException(503, 'Menu verification failed')
 
     @app.post('/api/telegram/entry')
     async def ensure_entry(payload: Launch, request: Request):
@@ -112,8 +133,8 @@ def install(app, ns):
                     for uid in ids:
                         if re.fullmatch(r'[1-9][0-9]{0,18}',uid): changed+=int(await repair(uid))
             log.warning('BURANDO live entry menus verified; repaired=%s; target=%s',changed,ENTRY)
-        except Exception:
-            log.warning('BURANDO live entry menu check incomplete; no credentials logged')
+        except Exception as exc:
+            log.warning('BURANDO live entry menu check incomplete: %s', type(exc).__name__)
 
     previous=app.router.lifespan_context
     @asynccontextmanager

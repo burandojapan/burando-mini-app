@@ -75,3 +75,10 @@ def test_startup_repairs_default_and_prior_verified_accounts_without_messages(mo
     assert menus[None]['web_app']['url']==ENTRY
     assert menus['42']['web_app']['url']==ENTRY
     assert not any(action in {'sendMessage','setWebhook','getUpdates'} for action,_ in calls)
+
+
+def test_equivalent_root_does_not_rewrite_an_existing_menu(monkeypatch):
+    app,calls,menus=setup(monkeypatch)
+    menus['42']={'type':'web_app','web_app':{'url':ENTRY.rstrip('/')}}
+    assert TestClient(app).post('/api/telegram/entry',json={'init_data':'signed'}).status_code==200
+    assert [m for m,_ in calls]==['getMe','getChatMenuButton']
