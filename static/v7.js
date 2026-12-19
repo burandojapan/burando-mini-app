@@ -28,7 +28,7 @@ const V7 = {
     const r = await fetch(url, {
       ...options,
       cache: "no-store",
-      signal: AbortSignal.timeout(30000),
+      signal: AbortSignal.timeout(["/api/settings", "/api/banners", "/api/checkout/quote"].includes(url) ? 95000 : 30000),
     });
     const data = await r.json();
     if (!r.ok)
@@ -428,6 +428,16 @@ const V7 = {
     this.renderBanner();
   },
   async boot() {
+    // The local catalog controls are usable even during a backend cold start.
+    document.querySelector("#favoritesFilter").onclick = (e) => {
+      e.target.classList.toggle("selected");
+      renderProducts();
+    };
+    document.querySelector("#sortProducts").onchange = renderProducts;
+    document.querySelector("#brandFilter").onchange = renderProducts;
+    document.querySelector("#sizeFilter").onchange = renderProducts;
+    document.querySelector("#minPrice").oninput = renderProducts;
+    document.querySelector("#maxPrice").oninput = renderProducts;
     const results = await Promise.allSettled([
       this.request("/api/settings"),
       this.request("/api/banners"),
@@ -477,15 +487,6 @@ const V7 = {
         this.renderBanner();
       }
     }, 7000);
-    document.querySelector("#favoritesFilter").onclick = (e) => {
-      e.target.classList.toggle("selected");
-      renderProducts();
-    };
-    document.querySelector("#sortProducts").onchange = renderProducts;
-    document.querySelector("#brandFilter").onchange = renderProducts;
-    document.querySelector("#sizeFilter").onchange = renderProducts;
-    document.querySelector("#minPrice").oninput = renderProducts;
-    document.querySelector("#maxPrice").oninput = renderProducts;
     const params = new URLSearchParams(location.hash.slice(1));
     if (params.get("order") && params.get("token")) {
       this.remember(params.get("order"), params.get("token"));

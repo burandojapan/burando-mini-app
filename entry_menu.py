@@ -10,7 +10,7 @@ import httpx
 from fastapi import HTTPException, Request
 from pydantic import BaseModel, Field
 
-ENTRY = 'https://burando-live-entry.onrender.com/'
+ENTRY = 'https://burando-japan.pages.dev/'
 log = logging.getLogger('burando.entry')
 
 
@@ -31,11 +31,15 @@ def install(app, ns):
         if cdn['until']>time.monotonic(): return cdn['ready']
         ready=False
         try:
-            async with httpx.AsyncClient(timeout=5) as client:
-                response=await client.get(ENTRY+'live-store.js?v=2')
-            ready=(response.is_success and 'javascript' in response.headers.get('content-type','')
-                   and 'window.BurandoLiveStore' in response.text)
-        except httpx.HTTPError: pass
+            async with httpx.AsyncClient(timeout=8, follow_redirects=False) as client:
+                home, health, bridge = await asyncio.gather(
+                    client.get(ENTRY), client.get(ENTRY+'api/health'), client.get(ENTRY+'live-store.js?v=1'))
+            ready=(home.status_code == health.status_code == bridge.status_code == 200
+                   and 'id="checkoutForm"' in home.text and 'renderlessTestNotice' not in home.text
+                   and health.json() == {'ok':True,'environment':'production','storefront':'burando-japan','version':1}
+                   and 'javascript' in bridge.headers.get('content-type','')
+                   and 'window.BurandoLiveStore' in bridge.text)
+        except (httpx.HTTPError, ValueError): pass
         cdn.update(ready=ready,until=time.monotonic()+(300 if ready else 5))
         return ready
 
@@ -54,6 +58,8 @@ def install(app, ns):
 
     async def repair(chat_id=None):
         async with lock:
+            if not await cdn_ready():
+                raise HTTPException(503, 'Live storefront not ready; menu unchanged')
             if identity['until'] < time.monotonic():
                 me=await telegram('getMe',{})
                 if str(me.get('username','')).lower() != 'burando_news_bot':
@@ -66,6 +72,9 @@ def install(app, ns):
             if menu.get('type')=='web_app' and menu.get('web_app',{}).get('url')==ENTRY:
                 return False
             await telegram('setChatMenuButton',{**body,'menu_button':{'type':'web_app','text':'🛍 Katalog','web_app':{'url':ENTRY}}})
+            confirmed = await telegram('getChatMenuButton',body)
+            if confirmed.get('type') != 'web_app' or confirmed.get('web_app',{}).get('url') != ENTRY:
+                raise HTTPException(503, 'Menu verification failed')
             return True
 
     @app.post('/api/telegram/entry')
@@ -92,6 +101,7 @@ def install(app, ns):
     async def startup_repair():
         try:
             changed=int(await repair())
+            log.warning('BURANDO default menu verified; target=%s',ENTRY)
             # Only previously verified account IDs; never names, addresses, receipts or messages.
             if ns.SUPABASE_URL and ns.SUPABASE_SERVICE_KEY:
                 async with httpx.AsyncClient(timeout=10) as client:

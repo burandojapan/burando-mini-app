@@ -1,0 +1,10 @@
+/* Show the real storefront while the product list loads. */
+#v7Loading[hidden] {display:none!important}
+#v7Loading:not([hidden]) {
+  position:relative;inset:auto;z-index:auto;min-height:0;height:auto;
+  padding:6px 12px;background:#14202e;color:white;display:flex;
+  align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;
+}
+#v7Loading strong,#v7Loading p:not(#v7LoadMessage) {display:none}
+#v7Loading p {font-size:12px;margin:0}
+#v7Loading .v7-dot {width:7px;height:7px;margin:0}

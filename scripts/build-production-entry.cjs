@@ -16,11 +16,13 @@ function build(output = path.join(root, 'build', 'entry-production')) {
     .replace("data.environment === 'staging'", "data.environment === 'production'")
     .replace("test:'TEST MUHITI · Haqiqiy pul yubormang'", "test:''")
     .replace("test:'ТЕСТОВАЯ СРЕДА · Не отправляйте реальные деньги'", "test:''");
+  const handoff = fs.readFileSync(path.join(source,'pages-handoff.js'),'utf8');
+  js = handoff + '\nif (!handoffToPages()) {\n' + js + '\n}\n';
   let html = fs.readFileSync(path.join(source, 'index.html'), 'utf8')
     .replaceAll('https://burando-v7-staging.onrender.com', live)
     .replace("script-src 'self'; style-src 'self';", "script-src 'self' https://burando-mini-app.onrender.com https://telegram.org; style-src 'self' https://burando-mini-app.onrender.com 'unsafe-inline';")
     .replace("img-src 'self';", "img-src 'self' https: data: blob:;")
-    .replace('<script src="/entry.js" defer></script>', '<script src="/live-store.js?v=2" defer></script>\n<script src="/entry.js?v=2" defer></script>')
+    .replace('<script src="/entry.js" defer></script>', '<script src="/live-store.js?v=2" defer></script>\n<script src="/entry.js?v=3" defer></script>')
     .replace('<small id="testNotice">TEST MUHITI · Haqiqiy pul yubormang</small>', '<small id="testNotice" hidden></small>');
   if (/burando-v7-staging|TEST MUHITI|ТЕСТОВАЯ СРЕДА/.test(js + html)) throw Error('Test configuration leaked into live entrance');
   fs.mkdirSync(output, {recursive:true});

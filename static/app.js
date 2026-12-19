@@ -265,13 +265,19 @@ function badge(p) {
   return p?.["badge_" + lang] || "Japan";
 }
 
+function matchesCatalogCategory(p, category) {
+  if (category === "All" || p.category === category) return true;
+  if (category === "uniqlo") return String(p.brand || "").trim().toUpperCase() === "UNIQLO";
+  if (category === "clothes") return p.category === "clothing";
+  return category === "shoes" && p.category === "oncloud";
+}
+
 function renderProducts() {
   const q = $("#search").value.trim().toLowerCase();
   const t = T[lang];
 
   const list = products.filter(p => {
-    const categoryMatch = activeCategory === "All" || p.category === activeCategory ||
-      (activeCategory === "shoes" && p.category === "oncloud");
+    const categoryMatch = matchesCatalogCategory(p, activeCategory);
     const text = `${title(p)} ${desc(p)} ${p.id} ${p.brand || ""}`.toLowerCase();
     return categoryMatch && (!q || text.includes(q));
   });

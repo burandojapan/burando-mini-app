@@ -1,0 +1,110 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+import {catalog, normalizeProduct} from '../catalog.mjs';
+const origin='https://burando-japan.pages.dev', api='https://burando-mini-app.onrender.com';
+const key='sb_publishable_synthetic';
+const item={code:'BD-SYN',active:true,name:'Model',price:110,category:'Oyoq kiyim',images:['https://example.com/1.jpg'],sizes:['25','26'],colors:['White']};
+test('catalog reads only active public production products',async()=>{
+  const response=await catalog(new Request(origin+'/api/products?select=private'),key,async (address,init)=>{
+    const url=new URL(address);
+    assert.equal(url.origin,'https://rnzubppxzbpbubacpfno.supabase.co');
+    assert.equal(url.pathname,'/rest/v1/products');
+    assert.equal(url.searchParams.get('active'),'eq.true');
+    assert.equal(url.searchParams.get('select').includes('private'),false);
+    assert.equal(init.redirect,'manual');
+    assert.equal(init.headers.apikey,key);
+    assert.equal(init.method,'GET');
+    return Response.json([{...item,private:'hidden'},{...item,active:false}]);
+  });
+  assert.equal(response.status,200);
+  assert.deepEqual(await response.json(),[normalizeProduct(item)]);
+});
+test('no writes, receipt or admin data on Pages, no secrets, no redirects',async()=>{
+  const fake = async()=>Response.redirect('https://example.org/',302);
+  for (const [path,method,value,status] of [['/api/products','POST',key,405],['/api/admin/orders','GET',key,404],
+    ['/api/orders/BR-X/receipt','GET',key,404],['/api/products','GET','sb_secret_dummy',503],['/api/products','GET',key,503]]) {
+    const response=await catalog(new Request(origin+path,{method}),value,fake);
+    assert.equal(response.status,status);
+    assert.equal(response.headers.get('location'),null);
+  }
+});
+test('sale and UZS values use the live cart contract',()=>{
+  const sale={...item,sale_price:99,price_uzs:1100000,sale_price_uzs:990000};
+  const data=normalizeProduct(sale);
+  assert.equal(data.price,99); assert.equal(data.price_uzs,990000);
+  assert.equal(data.category,'shoes');assert.equal(data.discount_percent,10);
+  assert.equal(normalizeProduct({...sale,sale_end:'2020-01-01T00:00:00Z'}).price,110);
+  assert.throws(()=>normalizeProduct({...sale,sale_price:111}));
+});
+const script=fs.readFileSync(new URL('../live-store.js',import.meta.url),'utf8');
+function setup(fetch,hash='') {
+  const storage=new Map();
+  const context={URL,URLSearchParams,AbortSignal,setTimeout,clearTimeout,
+    location:{origin,pathname:'/',search:'?product=BD-SYN',hash},history:{replaceState:(_,__,path)=>storage.set('history',path)},
+    localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},window:{fetch}};
+  vm.runInNewContext(script,context);
+  return {fetch:context.window.fetch,storage};
+}
+test('opening the catalog needs no Render request',async()=>{
+  const calls=[];
+  const {fetch}=setup(async (path)=>{calls.push(path);return Response.json([item]);});
+  assert.equal((await (await fetch('/api/products')).json())[0].code,item.code);
+  assert.deepEqual(calls,['/api/products']);
+});
+test('customer API uses direct, cookie-free production requests and no write replay',async()=>{
+  const calls=[];
+  const {fetch}=setup(async (url,options)=>{
+    calls.push([url,options]);
+    if(url===api+'/healthz')return Response.json({ok:true,environment:'production'});
+    if(url===api+'/api/order')throw Error('offline');
+    return Response.json({});
+  });
+  await Promise.all([fetch('/api/settings'),fetch('/api/banners')]);
+  await fetch('/api/orders/BR-1/receipt?phase=deposit',{headers:{'X-Order-Token':'synthetic'},credentials:'include'});
+  const [url,opts]=calls.at(-1);
+  assert.equal(url,api+'/api/orders/BR-1/receipt?phase=deposit');
+  assert.equal(opts.headers['X-Order-Token'],'synthetic');assert.equal(opts.credentials,'omit');
+  await fetch('/api/checkout/quote',{method:'POST',body:'synthetic'});
+  await assert.rejects(fetch('/api/order',{method:'POST',body:'synthetic'}));
+  await assert.rejects(fetch('/api/admin/orders'));
+  assert.equal(calls.filter(([url])=>url.endsWith('/api/order')).length,1);
+  assert.equal(calls.filter(([url])=>url.endsWith('/healthz')).length,1);
+  assert.equal(calls.length,6);
+});
+test('keep launch hash and transfer only cart variants, never prices or identity',()=>{
+  const line={id:'BD-1',qty:2,size:'26',color:'blue',price:12,name:'not transferred'};
+  const {storage}=setup(()=>{},'#tgWebAppData=synthetic&burando_cart_handoff='+encodeURIComponent(JSON.stringify({x:line})));
+  assert.equal(storage.get('history'),'/?product=BD-SYN#tgWebAppData=synthetic');
+  assert.deepEqual(JSON.parse(storage.get('burando_cart_v5')),{'BD-1__26__blue':{id:'BD-1',qty:2,size:'26',color:'blue'}});
+});
+test('brand and legacy clothing categories remain discoverable without changing rows',()=>{
+  const src=fs.readFileSync(new URL('../../static/app.js',import.meta.url),'utf8');
+  const matches=vm.runInNewContext(src.slice(src.indexOf('function matchesCatalogCategory'),src.indexOf('function renderProducts()'))+'\nmatchesCatalogCategory');
+  const product={category:'clothing',brand:'UNIQLO'};
+  assert.equal(matches(product,'uniqlo'),true);
+  assert.equal(matches(product,'clothes'),true);
+  assert.equal(matches(product,'shoes'),false);
+  assert.equal(matches({brand:'Uniqlo',category:'accessories'},'uniqlo'),true);
+  assert.equal(matches({category:'oncloud'},'shoes'),true);
+  assert.equal(matches({category:'oncloud'},'oncloud'),true);
+});
+test('old static entry moves new visitors, keeps guests with private order links in place',()=>{
+  const source=fs.readFileSync(new URL('../../entry/pages-handoff.js',import.meta.url),'utf8');
+  const launch=(hash,items={})=>{
+    let result;
+    vm.runInNewContext(source+'\nhandoffToPages();',{URL,URLSearchParams,
+      location:{origin:'https://burando-live-entry.onrender.com',hash,search:'?product=BD-1&other=ignored',replace:v=>result=v},
+      localStorage:{getItem:k=>items[k]},sessionStorage:{getItem:k=>items[k]}});
+    return result;
+  };
+  assert.equal(launch(''),origin+'/?product=BD-1');
+  assert.equal(launch('#order=BR-1&token=private'),undefined);
+  assert.equal(launch('',{burando_order_access:'private'}),undefined);
+  assert.equal(launch('',{burando_pending_checkout:'private'}),undefined);
+  assert.equal(launch('',{burando_cart_v5:'{"cart":2}'}),undefined);
+  const tg=launch('#tgWebAppData=launch%26data',{burando_cart_v5:JSON.stringify({x:{id:'BD-1',qty:2,price:45,user:'private'}})});
+  assert.match(tg,/#tgWebAppData=launch%26data&burando_cart_handoff=/);
+  assert.doesNotMatch(tg,/price|private/);
+});

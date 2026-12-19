@@ -2,6 +2,8 @@
 (() => {
   const $=s=>document.querySelector(s);
   const text=(uz,ru)=>document.documentElement.lang==='ru'?ru:uz;
+  const plural = new Intl.PluralRules('ru');
+  const ruCount = (n,one,few,many) => n+' '+({one,few}[plural.select(n)] || many);
   $('.brand').onclick=e=>{e.preventDefault();$('#bottomNav [data-page="home"]').click();};
   function promotion(){document.body.classList.toggle('has-promotion',!$('#v7Banner').hidden);}
   new MutationObserver(promotion).observe($('#v7Banner'),{attributes:true,attributeFilter:['hidden']});promotion();
@@ -14,15 +16,15 @@
   renderProducts=function(){
     render();
     const cards=[...document.querySelectorAll('#products .product-card')];
-    $('#catalogCount').textContent=text(`${cards.length} ta mahsulot · USD`,`${cards.length} товаров · USD`);
+    $('#catalogCount').textContent=text(`${cards.length} ta mahsulot · USD`,ruCount(cards.length,'товар','товара','товаров')+' · USD');
     for(const card of cards){
       const p=products.find(p=>p.id===card.dataset.productId);if(!p)continue;
       const body=card.querySelector('.product-info');
       if(p.brand){const brand=document.createElement('span');brand.className='product-brand';brand.textContent=p.brand;body.prepend(brand);}
       const variants=[];
-      if(p.sizes?.length)variants.push(text(`${p.sizes.length} ta razmer`,`${p.sizes.length} размеров`));
+      if(p.sizes?.length)variants.push(text(`${p.sizes.length} ta razmer`,ruCount(p.sizes.length,'размер','размера','размеров')));
       const colors=p['colors_'+document.documentElement.lang]||p.colors_uz||[];
-      if(colors.length)variants.push(text(`${colors.length} ta rang`,`${colors.length} цветов`));
+      if(colors.length)variants.push(text(`${colors.length} ta rang`,ruCount(colors.length,'цвет','цвета','цветов')));
       if(variants.length){const line=document.createElement('span');line.className='product-variants';line.textContent=variants.join(' · ');body.append(line);}
       card.querySelector('.add-btn').textContent=text('Ko‘rish','Подробнее')+' →';
       const img=card.querySelector('.product-image-wrap>img');img.decoding='async';

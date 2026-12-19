@@ -2,7 +2,7 @@
 (() => {
   const raw=window.Telegram?.WebApp?.initData;
   if (!raw) return;
-  const entry='https://burando-live-entry.onrender.com/';
+  const entry='https://burando-japan.pages.dev/';
   const repair=fetch('/api/telegram/entry',{
     method:'POST',headers:{'Content-Type':'application/json'},
     body:JSON.stringify({init_data:raw}),cache:'no-store',signal:AbortSignal.timeout(5000)
