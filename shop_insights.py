@@ -1,0 +1,117 @@
+"""Small first-party counters and moderated reviews for paid, delivered products."""
+import re
+import time
+import uuid
+from collections import deque
+from typing import Literal
+from fastapi import Header, HTTPException, Request
+from pydantic import BaseModel, ConfigDict, Field
+from split_payments import fetch_rate
+
+
+class Event(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    source: Literal['instagram','telegram','direct']
+    kind: Literal['visit','view','basket','checkout','order','help','favorite','quote_error']
+    sku: str = Field(default='', pattern=r'^(BD-[0-9]{1,12})?$')
+
+
+class Feedback(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    sku: str = Field(pattern=r'^BD-[0-9]{1,12}$')
+    stars: int = Field(ge=1, le=5, strict=True)
+    body: str = Field(min_length=3,max_length=500)
+    init_data: str = Field(default='',max_length=10000)
+    publish_consent: Literal[True]
+
+
+class Moderate(BaseModel):
+    state: Literal['published','hidden']
+
+
+def install(app, ns, db, authorized, throttle):
+    rate_cache = {}
+    # Separate budget so a product browsing session never consumes checkout attempts.
+    counters = {}
+
+    @app.get('/api/rate')
+    async def public_rate():
+        if time.monotonic() >= rate_cache.get('until', 0):
+            rate, date = await fetch_rate()
+            rate_cache.update(data={'rate': rate, 'date': date, 'source': 'CBU'}, until=time.monotonic()+900)
+        return rate_cache['data']
+
+    @app.post('/api/shop/event')
+    async def count(payload: Event, request: Request):
+        if ns.ENVIRONMENT.name != 'production':
+            return {'ok': False}
+        key = request.client.host if request.client else ''
+        now = time.monotonic()
+        if len(counters) >= 4096:
+            for k in list(counters):
+                if not counters[k] or counters[k][-1] < now-60:
+                    del counters[k]
+            if key not in counters and len(counters) >= 4096:
+                raise HTTPException(429)
+        window = counters.setdefault(key, deque())
+        while window and window[0] <= now-60:
+            window.popleft()
+        if len(window) >= 80:
+            raise HTTPException(429)
+        window.append(now)
+        if (payload.kind in ('view','basket','favorite')) != bool(payload.sku):
+            raise HTTPException(422,'Invalid event')
+        await db('POST','rpc/burando_count',json=dict(p_source=payload.source,p_kind=payload.kind,p_sku=payload.sku))
+        return {'ok': True}
+
+    @app.get('/api/admin/shop-report')
+    async def report(days: Literal['1','7','30']='7', x_admin_key: str=Header(default='')):
+        ns.require_admin_key(x_admin_key)
+        return await db('POST','rpc/burando_shop_report',json={'p_days':int(days)})
+
+    @app.get('/api/reviews')
+    async def published():
+        return await db('GET','burando_feedback',params={'state':'eq.published','select':'sku,stars,body',
+                                                         'order':'created_at.desc','limit':'100'})
+
+    @app.post('/api/orders/{code}/review')
+    async def submit(code: str, feedback: Feedback, request: Request, x_order_token: str=Header(default='')):
+        throttle(request)
+        if not re.fullmatch(r'[A-Za-z0-9_-]{3,60}', code):
+            raise HTTPException(404)
+        if feedback.init_data:
+            user = ns.validate(feedback.init_data)
+            matches = await db('GET','orders',params={'order_code':'eq.'+code,'telegram_user_id':'eq.'+str(user['id']),
+                                                      'select':'id,payment_status,order_status'})
+            if not matches:
+                raise HTTPException(404)
+            order = matches[0]
+        elif x_order_token:
+            order = await authorized(code,x_order_token)
+        else:
+            raise HTTPException(403)
+        if order['order_status']!='delivered' or order['payment_status']!='paid':
+            raise HTTPException(409,'Review unavailable')
+        rows = await db('GET','order_items',params={'order_id':'eq.'+str(order['id']),
+                                                    'product_code':'eq.'+feedback.sku,'select':'id','limit':'1'})
+        if not rows:
+            raise HTTPException(404)
+        if re.search(r'@|https?://|(?:\d[\s().+-]*){7,}', feedback.body, re.I):
+            raise HTTPException(422,'Remove contact details')
+        await db('POST','burando_feedback',json=dict(order_id=order['id'],sku=feedback.sku,
+                                                      stars=feedback.stars,body=feedback.body))
+        return {'ok': True}
+
+    @app.get('/api/admin/feedback')
+    async def moderation_queue(x_admin_key: str=Header(default='')):
+        ns.require_admin_key(x_admin_key)
+        return await db('GET','burando_feedback',params={'select':'id,sku,stars,body,state',
+                                                          'order':'created_at.desc','limit':'100'})
+
+    @app.patch('/api/admin/feedback/{feedback_id}')
+    async def moderate(feedback_id: uuid.UUID, payload: Moderate, x_admin_key: str=Header(default='')):
+        ns.require_admin_key(x_admin_key)
+        rows = await db('PATCH','burando_feedback',params={'id':'eq.'+str(feedback_id)},json={'state':payload.state})
+        if not rows:
+            raise HTTPException(404)
+        return {'ok': True}

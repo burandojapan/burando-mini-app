@@ -53,6 +53,8 @@ const sample = {
     requests.push([url, options]);
     let data;
     if (url === "/api/products") data = [sample];
+    else if (url === "/api/rate") data={rate:'12000.50',date:new Date().toISOString().slice(0,10),source:'CBU'};
+    else if (url === "/api/reviews") data=[];
     else if (url === "/api/settings")
       data = {
         payment_details_uz: "Test rekvizit",
@@ -87,9 +89,9 @@ const sample = {
     return { ok: true, json: async () => data };
   };
   w.eval(
-    fs.readFileSync("static/app.js", "utf8") +
+    fs.readFileSync("static/model-names.js","utf8")+"\n"+fs.readFileSync("static/app.js", "utf8") +
       "\n" +
-      fs.readFileSync("static/v7.js", "utf8") + "\n" + fs.readFileSync("static/storefront-ui.js", "utf8") + "\n" + fs.readFileSync("static/catalog-tools.js", "utf8") + "\n" + fs.readFileSync("static/image-search.js", "utf8") + "\n" + fs.readFileSync("static/marketplace.js", "utf8") + "\n" + fs.readFileSync("static/telegram-link.js", "utf8")+"\n"+fs.readFileSync("static/split-payments.js", "utf8"),
+      fs.readFileSync("static/v7.js", "utf8") + "\n" + fs.readFileSync("static/storefront-ui.js", "utf8") + "\n" + fs.readFileSync("static/catalog-tools.js", "utf8") + "\n" + fs.readFileSync("static/image-search.js", "utf8") + "\n" + fs.readFileSync("static/marketplace.js", "utf8") + "\n" + fs.readFileSync("static/telegram-link.js", "utf8")+"\n"+fs.readFileSync("static/split-payments.js", "utf8")+"\n"+fs.readFileSync("static/shop.js","utf8"),
   );
   await new Promise((r) => setTimeout(r, 40));
   assert.equal(
@@ -103,8 +105,9 @@ const sample = {
   assert.match(w.document.querySelector('[data-category="oncloud"]').textContent,/On Cloud/);
   w.document.querySelector('[data-category="shoes"]').click();
   assert.equal(w.document.querySelectorAll('.product-card').length,1,'On Cloud remains in all shoes');
-  w.document.querySelector('[data-category="clothes"]').click();
-  assert.equal(w.document.querySelectorAll('.product-card').length,0,'On Cloud does not leak into clothing');
+  assert.equal(w.document.querySelector('[data-category="clothes"]'),null,'Empty clothing category is omitted');
+  assert.equal(w.BurandoShop.uzs(1),12001,'CBU preview rounds half up to whole som');
+  assert.match(w.document.querySelector('#benefits').textContent,/7–10/);
   w.document.querySelector('[data-category="All"]').click();
   assert.equal(w.document.querySelectorAll('.header-actions #v7TopContacts a').length,2);
   assert.equal(w.document.querySelector('#v7TopContacts').previousElementSibling.id,'langBtn');
@@ -113,7 +116,8 @@ const sample = {
   assert.equal(w.document.querySelector('main #v7TopContacts'),null,'no separate contact row above banner');
   assert.equal(w.document.querySelector(".v7-sale").textContent, "−25% USD");
   assert.equal(w.document.querySelector('.product-brand').textContent,'On');
-  assert.equal(w.document.querySelector('.product-price-uzs'),null,'catalog remains USD');
+  assert.match(w.document.querySelector('.product-price').textContent,/[$]150.00/);
+  assert.match(w.document.querySelector('.estimate').textContent,/≈.*1.*800.*075/);
   assert.match(w.document.querySelector('.product-variants').textContent,/1 ta razmer/);
   assert.match(w.document.querySelector('#catalogCount').textContent,/1 ta mahsulot/);
   assert.ok(w.document.body.classList.contains('has-promotion'),'avoid duplicate hero and promotional banner');
@@ -212,7 +216,8 @@ const sample = {
     2,
   );
   assert.equal(w.document.querySelector('.detail-sale-info del').textContent,'$200.00');
-  assert.match(w.document.querySelector('.market-note').textContent,/USD/);
+  assert.match(w.document.querySelector('#termsSummary').textContent,/7–10/);
+  assert.match(w.document.querySelector('#sizeGuide').textContent,/almashtirilmaydi|не обменивается/);
   w.document.querySelector('[data-detail-color="1"]').click();
   assert.equal(w.document.querySelector('#detailMainImage').src,sample.images[1],'color selects explicitly mapped photo');
   assert.equal(w.document.querySelector('.detail-thumb.active').dataset.detailImage,'1');
@@ -274,8 +279,11 @@ const sample = {
   w.document.querySelector('#viewerClose').click();
   assert.equal(w.document.body.style.overflow,'hidden','repeated viewer close keeps product scroll lock');
   w.document.querySelector("#detailAddBtn").click();
+  assert.equal(w.document.querySelector("#cartCount").textContent,"0","Cannot add a shoe without selecting a size");
+  w.document.querySelector('[data-detail-size="42"]').click();
+  w.document.querySelector("#detailAddBtn").click();
   assert.equal(w.document.querySelector("#cartCount").textContent, "1");
-  assert.equal(w.document.querySelector('#cartTotal .cart-uzs'),null,'cart remains USD');
+  assert.match(w.document.querySelector('#cartTotal .cart-uzs').textContent,/≈.*1.*800.*075/);
   await new Promise(r=>setTimeout(r,0));
   assert.equal(w.document.querySelector('#bottomCartCount').textContent,'1');
   assert.equal(w.document.querySelector('#bottomCartCount').hidden,false);

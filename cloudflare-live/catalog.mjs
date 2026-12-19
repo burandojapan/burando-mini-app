@@ -47,7 +47,8 @@ export function json(body,status=200) {
 export async function catalog(request, key, fetcher = fetch) {
   const path = new URL(request.url).pathname;
   if (request.method !== 'GET') return json({detail:'Method not allowed'},405);
-  if (path === '/api/health') return json({ok:true,environment:'production',storefront:'burando-japan',version:1});
+  if (path === '/api/rate') return ratePreview(fetcher);
+  if (path === '/api/health') return json({ok:true,environment:'production',storefront:'burando-japan',version:2});
   if (path !== '/api/products') return json({detail:'Not found'},404);
   if (!/^sb_publishable_[a-zA-Z0-9_-]+$/.test(key)) return json({detail:'Catalog unavailable'},503);
   const url = new URL('/rest/v1/products',PROJECT);
@@ -69,4 +70,23 @@ export async function catalog(request, key, fetcher = fetch) {
   } finally {
     clearTimeout(timer);
   }
+}
+
+// Public price preview. Same feed and age limit as the signed checkout.
+let currentFx;
+export async function ratePreview(fetcher=fetch, now=Date.now()) {
+  if(currentFx && currentFx.until>now) return json(currentFx.data);
+  try {
+    const res=await fetcher('https://cbu.uz/uz/arkhiv-kursov-valyut/json/USD/',{
+      redirect:'error',signal:AbortSignal.timeout(4500),cf:{cacheEverything:true,cacheTtl:900}});
+    if(!res.ok)throw Error();
+    const row=(await res.json()).find(r=>r.Ccy==='USD');
+    const rate=Number(row.Rate)/Number(row.Nominal);
+    const date=row.Date.split('.').reverse().join('-');
+    const age=now+5*3600000-Date.parse(date+'T00:00:00Z');
+    if(!(rate>=1000&&rate<=100000&&age>=0&&age<86400000*8))throw Error();
+    const data={rate:String(rate),date,source:'CBU'};
+    currentFx={data,until:now+900000};
+    return json(data);
+  } catch {return json({detail:'Rate unavailable'},503);}
 }

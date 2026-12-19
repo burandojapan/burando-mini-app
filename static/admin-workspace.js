@@ -361,6 +361,7 @@
       if (!Array.isArray(data)) throw Error("Buyurtma javobi noto‘g‘ri");
       orders = data;
       state.ordersReady = true;
+      document.dispatchEvent(new Event('burando:overview'));
       renderOrders();
       renderOverview();
       errorNotice("orders", "");
@@ -1204,6 +1205,7 @@
   logout = function () {
     if (!canLeave()) return;
     dirty = false;
+    document.dispatchEvent(new Event('burando:logout'));
     oldLogout();
     errors.clear();
     errorNotice("", "");

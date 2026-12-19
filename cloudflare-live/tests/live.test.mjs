@@ -108,3 +108,29 @@ test('old static entry moves new visitors, keeps guests with private order links
   assert.match(tg,/#tgWebAppData=launch%26data&burando_cart_handoff=/);
   assert.doesNotMatch(tg,/price|private/);
 });
+
+test('rate preview uses CBU nominal, expires and rejects stale or future dates',async()=>{
+  const {ratePreview}=await import('../catalog.mjs');
+  const now=Date.parse('2026-12-20T12:00:00Z');
+  const feed=date=>async url=>{
+    assert.equal(url,'https://cbu.uz/uz/arkhiv-kursov-valyut/json/USD/');
+    return Response.json([{Ccy:'USD',Date:date,Rate:'24691.10',Nominal:'2'}]);
+  };
+  assert.equal((await ratePreview(feed('12.12.2026'),now)).status,503);
+  assert.equal((await ratePreview(feed('21.12.2026'),now)).status,503);
+  assert.deepEqual(await (await ratePreview(feed('18.12.2026'),now)).json(),{rate:'12345.55',date:'2026-12-18',source:'CBU'});
+  assert.equal((await ratePreview(feed('18.12.2026'),now+10*86400000)).status,503);
+});
+
+test('review submission goes once to the customer API, admin endpoints never do',async()=>{
+  const calls=[];
+  const {fetch}=setup(async (url,init)=>{
+    calls.push([url,init.method]);
+    return Response.json({ok:true,environment:'production'});
+  });
+  await fetch('/api/reviews');
+  await fetch('/api/orders/BR-123/review',{method:'POST',body:'synthetic'});
+  await fetch('/api/shop/event',{method:'POST',body:'synthetic'});
+  await assert.rejects(fetch('/api/admin/feedback'));
+  assert.deepEqual(calls.slice(1),[[api+'/api/reviews','GET'],[api+'/api/orders/BR-123/review','POST'],[api+'/api/shop/event','POST']]);
+});

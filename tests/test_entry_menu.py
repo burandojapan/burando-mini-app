@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 from entry_menu import install, ENTRY
 
 
-def setup(monkeypatch, bot='burando_news_bot', environment='production', storefront='production'):
+def setup(monkeypatch, bot='burando_news_bot', environment='production', storefront='production', version=1):
     calls=[]; menus={};
     async def request(self, method, url, **kwargs):
         body=kwargs.get('json',{})
@@ -15,7 +15,7 @@ def setup(monkeypatch, bot='burando_news_bot', environment='production', storefr
             if url==ENTRY:
                 return httpx.Response(200,text='<form id="checkoutForm">',request=httpx.Request(method,url))
             if url==ENTRY+'api/health':
-                return httpx.Response(200,json={'ok':True,'environment':storefront,'storefront':'burando-japan','version':1},request=httpx.Request(method,url))
+                return httpx.Response(200,json={'ok':True,'environment':storefront,'storefront':'burando-japan','version':version},request=httpx.Request(method,url))
             return httpx.Response(200,text='window.BurandoLiveStore',headers={'content-type':'text/javascript'},request=httpx.Request(method,url))
         if '/rest/' in url:
             assert kwargs['params']['select']=='telegram_user_id'
@@ -60,6 +60,9 @@ def test_wrong_bot_fails_closed_and_staging_has_no_menu_repair(monkeypatch):
 
 
 def test_preview_or_failed_health_never_changes_the_production_menu(monkeypatch):
+    app,calls,menus=setup(monkeypatch,version=2)
+    assert TestClient(app).post('/api/telegram/entry',json={'init_data':'signed'}).status_code==200
+    assert menus['42']['web_app']['url']==ENTRY
     app,calls,menus=setup(monkeypatch,storefront='staging')
     assert TestClient(app).post('/api/telegram/entry',json={'init_data':'signed'}).status_code==503
     assert not menus and not calls

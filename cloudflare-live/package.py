@@ -10,7 +10,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 ROOT = Path(__file__).resolve().parent
 STATIC = ROOT.parent / "static"
 ASSETS = (
-    "app.js", "v7.js", "marketplace.js", "storefront-ui.js", "catalog-tools.js",
+    "shop.css", "model-names.js", "shop.js", "app.js", "v7.js", "marketplace.js", "storefront-ui.js", "catalog-tools.js",
     "split-payments.js", "image-search.js", "telegram-link.js", "entry-link.js",
     "style.css", "v7.css", "marketplace.css", "telegram-link.css",
 )
@@ -28,7 +28,7 @@ def make_assets():
     if "<script " not in html or 'id="checkoutForm"' not in html or 'id="splitQuote"' not in html:
         raise ValueError("Review the production template before deploying")
     html = html.replace('<script src=', '<script defer src=')
-    html = html.replace('<script defer src="https://telegram.org', '<script defer src="/live-store.js?v=1"></script>\n  <script defer src="https://telegram.org')
+    html = html.replace('<script defer src="https://telegram.org', '<script defer src="/live-store.js?v=2"></script>\n  <script defer src="https://telegram.org')
     html = html.replace("</head>", '<link rel="stylesheet" href="/shop.css">\n</head>')
     if html.count('src="/live-store.js') != 1:
         raise ValueError("Missing storefront bootstrap")

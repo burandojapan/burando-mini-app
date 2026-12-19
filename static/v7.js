@@ -52,6 +52,7 @@ const V7 = {
   },
   toggleFavorite(id) {
     this.favorites.has(id) ? this.favorites.delete(id) : this.favorites.add(id);
+    if(this.favorites.has(id)) window.BurandoShop?.event('favorite',id);
     localStorage.setItem(
       "burando_favorites",
       JSON.stringify([...this.favorites]),
@@ -565,6 +566,7 @@ renderProducts = function () {
 const originalCategories = buildCategories;
 buildCategories = function () {
   originalCategories();
+  if(!products.some(p=>p.is_sale)) return;
   const btn = document.createElement("button");
   btn.className = "category-btn " + (activeCategory === "sale" ? "active" : "");
   btn.textContent = "SALE";
@@ -637,6 +639,7 @@ renderOrders = function (orders) {
   }
   document.querySelectorAll(".order-card").forEach((el, i) => {
     const o = orders[i];
+    window.BurandoShop?.feedback(el,o);
     el.querySelector(".order-foot").textContent = V7.status(o.payment_status);
     if (V7.access(o.order_code) || tg?.initData) {
       const b = document.createElement("button");

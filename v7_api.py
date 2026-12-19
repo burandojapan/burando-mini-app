@@ -139,6 +139,9 @@ def install(app, ns):
             raise HTTPException(404, "Order not found")
         return rows[0]
 
+    from shop_insights import install as install_shop_insights
+    install_shop_insights(app, ns, db, authorized, throttle)
+
     async def public_order(o):
         keys = [
             "order_code",

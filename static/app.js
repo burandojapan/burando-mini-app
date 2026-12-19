@@ -7,7 +7,7 @@ if (tg) {
 const T = {
   uz: {
     search: "Mahsulot yoki brend qidiring...",
-    All: "Barchasi",
+    All: "Barchasi", kids: "Bolalar",
     uniqlo: "👕 UNIQLO",
     oncloud: "👟 On Cloud",
     shoes: "👟 Oyoq kiyim",
@@ -57,7 +57,7 @@ const T = {
   },
   ru: {
     search: "Найти товар или бренд...",
-    All: "Все",
+    All: "Все", kids: "Детям",
     uniqlo: "👕 UNIQLO",
     oncloud: "👟 On Cloud",
     shoes: "👟 Обувь",
@@ -107,7 +107,7 @@ const T = {
   }
 };
 
-let lang = localStorage.getItem("burando_lang") || "uz";
+let lang = localStorage.getItem("burando_lang")==="ru" ? "ru" : "uz";
 let products = [];
 let cart = JSON.parse(localStorage.getItem("burando_cart_v5") || "{}");
 let activeCategory = "All";
@@ -127,6 +127,7 @@ async function load() {
     const response = await fetch("/api/products", { cache: "no-store", signal: AbortSignal.timeout(30000) });
     if (!response.ok) throw new Error("Products load error");
     products = await response.json();
+    window.BurandoShop?.prepare(products);
     bind();
     translate();
     renderProducts();
@@ -137,7 +138,10 @@ async function load() {
     for (const brand of brands) { const option = document.createElement('option'); option.value = brand; option.textContent = brand; select.append(option); }
     for (const size of [...new Set(products.flatMap(p => p.sizes || []))]) { const option = document.createElement('option'); option.value = size; option.textContent = size; document.querySelector('#sizeFilter').append(option); }
     const params = new URLSearchParams(location.search);
-    if (params.get('product')) openProduct(params.get('product'));
+    const launch=params.get('tgWebAppStartParam') || tg?.initDataUnsafe?.start_param || '';
+    const item=params.get('product') || (/^BD-[0-9]{1,12}$/.test(launch) ? launch : '');
+    if (item && products.some(p=>p.id===item)) openProduct(item);
+    window.BurandoShop?.start();
     if (params.get('category')) setCat(params.get('category'));
   } catch (err) {
     document.querySelector("#v7LoadMessage").textContent = "Ulanib bo‘lmadi. / Не удалось подключиться.";
@@ -153,6 +157,7 @@ function bind() {
     lang = lang === "uz" ? "ru" : "uz";
     localStorage.setItem("burando_lang", lang);
     translate();
+    window.BurandoShop?.home();
     renderProducts();
     renderCart();
     if (detailProduct) renderProductDetail();
@@ -171,6 +176,7 @@ function bind() {
     closeCart();
     $("#checkoutModal").classList.add("open");
     document.body.style.overflow = "hidden";
+    window.BurandoShop?.event('checkout');
     V7.loadSplitQuote();
   };
 
@@ -234,7 +240,7 @@ function translate() {
 }
 
 function buildCategories() {
-  const cats = ["All", "uniqlo", "oncloud", "shoes", "watches", "clothes", "beauty", "accessories"];
+  const cats = ["All", "shoes", "uniqlo", "oncloud", "clothes", "kids", "watches", "beauty", "accessories"].filter(c=>c==="All"||products.some(p=>matchesCatalogCategory(p,c)));
   const t = T[lang];
   $("#categories").innerHTML = cats.map(c => `
     <button class="category-btn ${c === activeCategory ? "active" : ""}" data-category="${escAttr(c)}">
@@ -244,13 +250,14 @@ function buildCategories() {
 }
 
 function setCat(category) {
-  activeCategory = category;
+  const found = products.some(p=>category==='sale'?p.is_sale:matchesCatalogCategory(p,category));
+  activeCategory = found ? category : 'All';
   buildCategories();
   renderProducts();
 }
 
 function title(p) {
-  return p?.["title_" + lang] || p?.title || "";
+  return window.BurandoShop?.title(p) || p?.["title_" + lang] || p?.title || "";
 }
 
 function desc(p) {
@@ -278,7 +285,7 @@ function renderProducts() {
 
   const list = products.filter(p => {
     const categoryMatch = matchesCatalogCategory(p, activeCategory);
-    const text = `${title(p)} ${desc(p)} ${p.id} ${p.brand || ""}`.toLowerCase();
+    const text = `${title(p)} ${desc(p)} ${p.title_uz} ${p.id} ${p.brand || ""} ${p.searchExtras || ""}`.toLowerCase();
     return categoryMatch && (!q || text.includes(q));
   });
 
@@ -307,11 +314,12 @@ function openProduct(id) {
   }
   detailProduct = products.find(p => p.id === id);
   if (!detailProduct) return;
-  detailSize = detailProduct.sizes?.[0] || "";
-  detailColorIndex = 0;
+  detailSize = "";
+  detailColorIndex = detailProduct.colors_uz?.length===1 ? 0 : -1;
+  window.BurandoShop?.event('view',detailProduct.id);
   detailQty = 1;
   detailImageIndex = 0;
-  const initialPhoto = detailProduct.color_images?.[colors(detailProduct)[0]];
+  const initialPhoto = detailProduct.color_images?.[colors(detailProduct)[detailColorIndex]];
   if(initialPhoto) detailImageIndex = Math.max(0,detailProduct.images.indexOf(initialPhoto));
   renderProductDetail();
   $("#productModal").classList.add("open");
@@ -347,7 +355,7 @@ function renderProductDetail() {
   $("#sizeBlock").style.display = sizes.length ? "block" : "none";
   $("#selectedSizeText").textContent = detailSize || t.selectSize;
   $("#sizeOptions").innerHTML = sizes.map(size => `
-    <button class="variant-btn ${size === detailSize ? "active" : ""}" data-detail-size="${escAttr(size)}">
+    <button class="variant-btn ${size === detailSize ? "active" : ""}" type="button" aria-pressed="${size === detailSize}" data-detail-size="${escAttr(size)}">
       ${esc(size)}
     </button>
   `).join("");
@@ -356,7 +364,7 @@ function renderProductDetail() {
   $("#selectedColorText").textContent = colorList[detailColorIndex] || t.selectColor;
   $("#colorOptions").innerHTML = colorList.map((color, index) => `
     <button type="button" class="variant-btn ${index === detailColorIndex ? "active" : ""}" data-detail-color="${index}" aria-pressed="${index === detailColorIndex}">
-      ${esc(color)}
+      ${esc(window.BurandoShop?.color(color) || color)}
     </button>
   `).join("");
   updateColorPhotoNote();
@@ -364,6 +372,7 @@ function renderProductDetail() {
 
 function updateColorPhotoNote() {
   const note = $("#detailColorPhotoNote"), color = colors(detailProduct)[detailColorIndex];
+  window.BurandoShop?.selection();
   note.hidden = !color || !!detailProduct?.color_images?.[color];
   note.textContent = lang === 'ru' ? 'Фото выбранного цвета пока не добавлено. В галерее — общие фото товара.' : 'Tanlangan rang rasmi hali biriktirilmagan. Galereyada mahsulotning umumiy rasmlari.';
 }
@@ -374,19 +383,19 @@ function selectDetailImage(index) {
   detailImageIndex = index;
   $("#detailMainImage").src = imgs[index];
   document.querySelectorAll(".detail-thumb").forEach((el, i) => { el.classList.toggle("active", i === index); el.setAttribute('aria-pressed',String(i===index)); });
-  const matching = colors(detailProduct).findIndex(c=>detailProduct.color_images?.[c]===imgs[index]);
-  if (matching >= 0) {
-    detailColorIndex = matching;
-    $("#selectedColorText").textContent = colors(detailProduct)[matching];
-    document.querySelectorAll('#colorOptions .variant-btn').forEach((el,i)=>{el.classList.toggle('active',i===matching);el.setAttribute('aria-pressed',String(i===matching));});
-  }
+  // Browsing the photo gallery must not overwrite a deliberate choice.
   updateColorPhotoNote();
 }
 
 function selectSize(size) {
+  if(!detailProduct?.sizes?.includes(size))return;
   detailSize = size;
   $("#selectedSizeText").textContent = size;
-  document.querySelectorAll("#sizeOptions .variant-btn").forEach(el => el.classList.toggle("active", el.textContent.trim() === size));
+  document.querySelectorAll("#sizeOptions .variant-btn").forEach(el => {
+    el.classList.toggle("active", el.dataset.detailSize===size);
+    el.setAttribute('aria-pressed',String(el.dataset.detailSize===size));
+  });
+  window.BurandoShop?.selection();
 }
 
 function selectColor(index) {
@@ -397,6 +406,7 @@ function selectColor(index) {
   document.querySelectorAll("#colorOptions .variant-btn").forEach((el, i) => {el.classList.toggle("active", i === index);el.setAttribute('aria-pressed',String(i===index));});
   const photo = detailProduct.color_images?.[list[index]];
   if (photo) selectDetailImage(detailProduct.images.indexOf(photo));
+  else if(detailProduct.images?.length) selectDetailImage(0);
   updateColorPhotoNote();
 }
 
@@ -410,6 +420,9 @@ function closeProduct() {
 
 function addDetailToCart() {
   if (!detailProduct) return;
+  if (window.BurandoShop && !window.BurandoShop.check()) return;
+  if (!window.BurandoShop && detailProduct.sizes?.length && !detailSize) return showToast(T[lang].selectSize);
+  if (!window.BurandoShop && colors(detailProduct).length && !colors(detailProduct)[detailColorIndex]) return showToast(T[lang].selectColor);
   const color = colors(detailProduct)[detailColorIndex] || "";
   const key = lineKey(detailProduct.id, detailSize, color);
 
@@ -424,6 +437,7 @@ function addDetailToCart() {
   cart[key].qty = Math.min(99, cart[key].qty + detailQty);
   save();
   renderCart();
+  window.BurandoShop?.event('basket',detailProduct.id);
   showToast(T[lang].added);
   tg?.HapticFeedback?.notificationOccurred("success");
   closeProduct();
@@ -466,9 +480,10 @@ function renderCart() {
   const total = list.reduce((sum, x) => sum + x.price * x.qty, 0);
 
   $("#cartCount").textContent = count;
-  const totalUzs=null;
-  $("#cartTotal").innerHTML = `${money(total)}${totalUzs!=null?`<small class="cart-uzs">${esc(moneyUzs(totalUzs))}</small>`:''}`;
+  const totalUzs=window.BurandoShop?.uzs(total);
+  $("#cartTotal").innerHTML = `${money(total)}${totalUzs!=null?`<small class="cart-uzs">≈ ${esc(moneyUzs(totalUzs))}</small>`:''}`;
   $("#checkoutBtn").disabled = !count;
+  window.BurandoShop?.cart(count);
 
   $("#cartItems").innerHTML = list.length ? list.map(x => `
     <div class="cart-item">
@@ -477,7 +492,7 @@ function renderCart() {
         <h4>${esc(title(x))}</h4>
         <div class="cart-meta">
           ${x.size ? `<span>${esc(t.size)}: <b>${esc(x.size)}</b></span>` : ""}
-          ${x.color ? `<span>${esc(t.color)}: <b>${esc(x.color)}</b></span>` : ""}
+          ${x.color ? `<span>${esc(t.color)}: <b>${esc(window.BurandoShop?.color(x.color)||x.color)}</b></span>` : ""}
         </div>
         <div class="qty">
           <button data-cart-key="${escAttr(x.key)}" data-cart-delta="-1">−</button>
@@ -568,6 +583,7 @@ async function submitOrder(e) {
     }
 
     V7.remember(data.order_code, pending.lookup_token);
+    window.BurandoShop?.event('order');
     localStorage.removeItem('burando_pending_checkout');
     window.BurandoTelegramLink?.checkoutDone();
     showToast(`${t.success} ${data.order_code || ""}`);
@@ -677,4 +693,9 @@ window.selectColor = selectColor;
 window.changeQty = changeQty;
 window.removeItem = removeItem;
 
-load();
+// Defer scripts may finish downloading after a very fast cached catalog response.
+if (document.currentScript?.defer && document.readyState !== 'complete') {
+  document.addEventListener('DOMContentLoaded', load, {once:true});
+} else {
+  load();
+}

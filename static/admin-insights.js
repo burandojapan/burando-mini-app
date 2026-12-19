@@ -1,0 +1,89 @@
+(function(){
+  'use strict';
+  const money=n=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(Number(n));
+  const root=document.querySelector('#overviewTab');
+  if(!root)return;
+  const el=(tag,txt,cls)=>{const e=document.createElement(tag);if(txt!=null)e.textContent=txt;if(cls)e.className=cls;return e;};
+  const box=el('section',null,'card');box.id='insights';
+  const head=el('div',null,'sectionHead');
+  const period=el('select');period.setAttribute('aria-label','Hisobot davri');
+  for(const [val,label] of [['1','Bugun'],['7','7 kun'],['30','30 kun']])period.add(new Option(label,val));
+  period.value='7';
+  head.append(el('h2','Savdo va tashriflar'),period);
+  const body=el('div'),queue=el('section',null,'card');queue.id='reviewQueue';
+  body.setAttribute('aria-live','polite');
+  box.append(head,body);
+  root.append(box,queue);
+  let generation=0;
+  function render(d){
+    body.replaceChildren();
+    const counts=d.counts||[],count=(kind,source)=>counts.filter(r=>r.kind===kind&&(!source||source===r.source)).reduce((s,r)=>s+Number(r.n),0);
+    const g=el('div',null,'metrics');
+    for(const [title,value] of [['Kirishlar',count('visit')],['Mahsulot ko‘rildi',count('view')],['Savatga qo‘shildi',count('basket')],['Rasmiylashtirish boshlandi',count('checkout')],['Buyurtmalar',d.orders],['Avans to‘langan',d.deposits],['To‘liq to‘langan',d.paid],['To‘liq to‘langan summa',money(d.paid_usd)]]){
+      const part=el('div',null,'metric');part.append(el('span',title),el('strong',value));g.append(part);
+    }
+    body.append(g,el('p',`${d.from_day} dan boshlab, Toshkent vaqti. Kirishlar va bosishlar takrorlanishi mumkin. Buyurtmalar hisobida bekor qilingan hamda admin va test akkauntlaridagi buyurtmalar chiqarib tashlangan.`,'help'));
+    body.append(el('h3','Kirish manbalari'));
+    for(const [src,txt] of [['instagram','Instagram'],['telegram','Telegram'],['direct','Bevosita yoki noma’lum']]){
+      body.append(el('p',`${txt} · ${count('visit',src)} kirish · ${count('basket',src)} savatga qo‘shish · ${count('order',src)} buyurtma yuborish`,'help'));
+    }
+    body.append(el('p',`Kursni olishda xato · ${count('quote_error')}     Yordam uchun bosish · ${count('help')}     Sevimlilarga · ${count('favorite')}`,'help'));
+    body.append(el('h3','Ko‘p ko‘rilgan mahsulotlar'));
+    if(!d.popular?.length)body.append(el('p','Hali ko‘rishlar qayd etilmadi.','help'));
+    for(const r of d.popular||[]){
+      const p=products.find(x=>x.code===r.sku);
+      body.append(el('p',`${r.sku} · ${p?.name||''} · ${r.views} ko‘rish · ${r.baskets} savatga qo‘shish`,'help'));
+    }
+    const details=el('details');details.append(el('summary','Reklama uchun havola olish'));
+    const model=el('select'),src=el('select'),url=el('input');
+    model.setAttribute('aria-label','Mahsulot');src.setAttribute('aria-label','Manba');url.readOnly=true;url.setAttribute('aria-label','Mahsulot havolasi');
+    const populate=()=>{
+      const original=model.value; model.replaceChildren();
+      for(const p of products.filter(p=>p.active!==false))model.add(new Option(p.code+' · '+p.name,p.code));
+      if([...model.options].some(o=>o.value===original))model.value=original;
+      copy.disabled=!model.value;
+    };
+    src.add(new Option('Instagram','instagram'));src.add(new Option('Telegram','telegram'));
+    const makeLink=()=>{if(!model.value){url.value='';return;}const u=new URL('https://burando-japan.pages.dev/');u.searchParams.set('product',model.value);u.searchParams.set('utm_source',src.value);url.value=u.href;};
+    src.onchange=model.onchange=makeLink;
+    details.ontoggle=()=>{if(details.open){populate();makeLink();}};
+    const copy=el('button','Havolani nusxalash','secondary');copy.type='button';
+    copy.onclick=async()=>{makeLink();try{await navigator.clipboard.writeText(url.value);copy.textContent='Nusxalandi';}catch{url.select();}};
+    details.append(model,src,url,copy);body.append(details);
+  }
+  function moderate(rows){
+    queue.replaceChildren(el('h2','Xaridorlar fikri'));
+    queue.append(el('p','Matnni tekshiring. Shaxsiy ma’lumotlarni e’lon qilmang. Faqat to‘liq to‘langan va yetkazilgan buyurtmalar qabul qilinadi.','help'));
+    if(!rows.length)queue.append(el('p','Hali fikr kelmagan.','help'));
+    for(const r of rows){
+      const part=el('div');
+      part.append(el('strong',r.sku+' · '+'★'.repeat(r.stars)+' · '+({pending:'Yangi',published:'E’lon qilingan',hidden:'Yashirilgan'}[r.state]||'')),el('p',r.body));
+      for(const [state,label] of [['published','E’lon qilish'],['hidden','Yashirish']]){
+        if(state===r.state)continue;
+        const b=el('button',label,'secondary');b.type='button';
+        b.onclick=async()=>{
+          if(!confirm('Fikr uchun tanlangan amal — '+label+'. Davom etasizmi?'))return;
+          b.disabled=true;
+          try{await api('/api/admin/feedback/'+encodeURIComponent(r.id),{method:'PATCH',body:JSON.stringify({state})});refresh();}
+          catch(e){b.disabled=false;part.append(el('p',e.message));}
+        };part.append(b);
+      }
+      queue.append(part);
+    }
+  }
+  async function refresh(){
+    const key=adminKey,version=++generation;
+    if(!key)return;
+    body.textContent='Yuklanmoqda…';
+    const [a,b]=await Promise.allSettled([api('/api/admin/shop-report?days='+period.value),api('/api/admin/feedback')]);
+    if(key!==adminKey||generation!==version)return;
+    if(a.status==='fulfilled'&&Array.isArray(a.value?.counts))render(a.value);
+    else body.textContent='Hisobotni yuklab bo‘lmadi. Yangilashni bosing.';
+    if(b.status==='fulfilled'&&Array.isArray(b.value))moderate(b.value);
+    else queue.textContent='Fikrlarni yuklab bo‘lmadi.';
+  }
+  period.onchange=refresh;
+  document.addEventListener('burando:overview',refresh);
+  document.addEventListener('burando:logout',()=>{generation++;body.replaceChildren();queue.replaceChildren();});
+  if(adminKey&&typeof orders!=='undefined'&&orders.length) refresh();
+})();

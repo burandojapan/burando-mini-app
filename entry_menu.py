@@ -33,14 +33,15 @@ def install(app, ns):
         try:
             async with httpx.AsyncClient(timeout=8, follow_redirects=False) as client:
                 home, health, bridge = await asyncio.gather(
-                    client.get(ENTRY), client.get(ENTRY+'api/health'), client.get(ENTRY+'live-store.js?v=1'))
+                    client.get(ENTRY), client.get(ENTRY+'api/health'), client.get(ENTRY+'live-store.js?v=2'))
             ok_home = (home.status_code == 200 and 'id="checkoutForm"' in home.text
                        and 'renderlessTestNotice' not in home.text)
             ok_bridge = (bridge.status_code == 200 and 'javascript' in bridge.headers.get('content-type','')
                          and 'window.BurandoLiveStore' in bridge.text)
             try:
-                ok_health = health.status_code == 200 and health.json() == {
-                    'ok': True, 'environment': 'production', 'storefront': 'burando-japan', 'version': 1}
+                ok_health = health.status_code == 200 and health.json() in [
+                    {'ok': True, 'environment': 'production', 'storefront': 'burando-japan', 'version': v}
+                    for v in (1, 2)]
             except ValueError:
                 ok_health = False
             ready = ok_home and ok_bridge and ok_health

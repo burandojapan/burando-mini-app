@@ -1,0 +1,277 @@
+window.BurandoShop = (()=>{
+  'use strict';
+  const tr=(uz,ru)=>lang==='ru'?ru:uz;
+  const el=(tag,cls,txt)=>{const n=document.createElement(tag); if(cls)n.className=cls;if(txt!=null)n.textContent=txt;return n;};
+  const button=(cls,txt,fn)=>{const b=el('button',cls,txt);b.type='button';b.onclick=fn;return b;};
+  const link=(url,txt)=>{const a=el('a','shop-link',txt);a.href=url;a.target='_blank';a.rel='noopener noreferrer';return a;};
+  const productLabel=p=>{ const n=modelNames[p?.id];return n?.[0]===p?.title_uz&&n?n:null; };
+  const names={
+    'OFF WHITE':['Sutrang','Молочный'],'DARK GREEN':['To‘q yashil','Тёмно-зелёный'],'DARK BROWN':['To‘q jigarrang','Тёмно-коричневый'],
+    'DARK GRAY':['To‘q kulrang','Тёмно-серый'],'LIGHT GRAY':['Och kulrang','Светло-серый'],'LIGHT BLUE':['Havorang','Голубой'],
+    'LIGHT GREEN':['Och yashil','Светло-зелёный'],BLUE:['Ko‘k','Синий'],GRAY:['Kulrang','Серый'],NAVY:['To‘q ko‘k','Тёмно-синий'],
+    BLACK:['Qora','Чёрный'],OLIVE:['Zaytunrang','Оливковый'],RED:['Qizil','Красный'],BEIGE:['Bej','Бежевый'],KHAKI:['Xaki','Хаки'],
+    WHITE:['Oq','Белый'],BROWN:['Jigarrang','Коричневый'],NATURAL:['Tabiiy','Натуральный'],WINE:['Bordo','Бордовый'],
+    PINK:['Pushti','Розовый'],PURPLE:['Binafsha','Фиолетовый'],GREEN:['Yashil','Зелёный'],ORANGE:['To‘q sariq','Оранжевый'],
+    YELLOW:['Sariq','Жёлтый'],'Oq/Qizil':['Oq / qizil','Белый / красный'],'Qora/Oq':['Qora / oq','Чёрный / белый'],Bej:['Bej','Бежевый']
+  };
+  const color=c=>Object.hasOwn(names,c)?tr(...names[c]):c;
+  const shipping=()=>tr('Yaponiyadan O‘zbekistongacha yetkazish narx ichida. Taxminan 7–10 kun. O‘zbekiston ichida yetkazish alohida to‘lanadi.','Доставка из Японии до Узбекистана включена, ориентировочно 7–10 дней. Доставка по Узбекистану оплачивается отдельно.');
+  const sizeRule=()=>tr('Buyurtma asosida keltirilgan mahsulot o‘lchami mos kelmasa, almashtirilmaydi.','Товар под заказ не обменивается из-за неподходящего размера.');
+  const sessionParams=new URLSearchParams(location.search);
+  const ref=(sessionParams.get('utm_source')||sessionParams.get('src')||'').toLowerCase();
+  const source=(['instagram','ig'].includes(ref)||/^(https:\/\/)?([a-z]+\.)?instagram\.com\//i.test(document.referrer))?'instagram':
+    tg?.initData||['telegram','tg'].includes(ref)?'telegram':'direct';
+  let rate,feedbackRows=[],ready=false;
+  const event=(kind,sku='')=>{
+    if (!['burando-japan.pages.dev','burando-mini-app.onrender.com','burando-live-entry.onrender.com'].includes(location.hostname)
+        || sessionParams.get('audit')==='1'||navigator.doNotTrack==='1'||navigator.globalPrivacyControl||sku&&!/^BD-\d{1,12}$/.test(sku)) return;
+    fetch('/api/shop/event',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({source,kind,sku}),
+      keepalive:true,signal:AbortSignal.timeout(90000)}).catch(()=>{});
+  };
+  function help(p,label) {
+    const dst=new URL('https://t.me/burando_admin');
+    if(!p){
+      dst.searchParams.set('text',tr('Assalomu alaykum! Shu modelning narxi va mavjudligini bilmoqchiman.','Здравствуйте! Хочу уточнить цену и наличие этой модели.'));
+      const a=link(dst.href,label);a.onclick=()=>event('help');return a;
+    }
+    const chosen=p===detailProduct? [detailSize,color(colors(p)[detailColorIndex])].filter(Boolean):[];
+    dst.searchParams.set('text',tr('Assalomu alaykum! ','Здравствуйте! ')+[p?.id,p?.title_uz,...chosen].filter(Boolean).join(' · ')+
+      tr(' — o‘lchami va mavjudligini tekshirib bera olasizmi?',' — поможете уточнить размер и наличие?'));
+    const a=link(dst.href,label);a.onclick=()=>event('help');return a;
+  }
+  function prepare(list){
+    for(const p of list){
+      const n=productLabel(p);
+      if(!p.brand && /^Onitsuka Tiger\b/i.test(p.title_uz))p.brand='Onitsuka Tiger';
+      if(!p.brand&&p.category==='oncloud')p.brand='On';
+      p.searchExtras=[...(n||[]),...(p.colors_uz||[]).flatMap(c=>[c,...(Object.hasOwn(names,c)?names[c]:[])])].join(' ');
+      // Keep only product-sized pictures in the gallery, never swatch chips.
+      const seen=new Set();
+      const images=(p.images||[]).filter(url=>{
+        if(Object.values(p.color_images||{}).includes(url)){seen.add(url.split('?')[0]);return true;}
+        const key=url.split('?')[0];
+        if(/_chip\.jpg$/i.test(key)||seen.has(key))return false;
+        seen.add(key);return true;
+      });
+      if(images.length)p.images=images;
+    }
+  }
+  function uzs(value){
+    if(!rate||!Number.isFinite(Number(value)))return null;
+    const cents=BigInt(Math.round(Number(value)*100));
+    if(cents<=0n)return 0;
+    const [base,frac='']=String(rate.rate).split('.');
+    const div=100n*10n**BigInt(frac.length);
+    return Number((cents*BigInt(base+frac)+div/2n)/div);
+  }
+  function updatePrices(){
+    for(const card of document.querySelectorAll('#products .product-card')){
+      const p=products.find(t=>t.id===card.dataset.productId);
+      if(!p||!rate)continue;
+      let preview=card.querySelector('.estimate');
+      if(!preview){preview=el('span','estimate');card.querySelector('.product-price').after(preview);}
+      preview.textContent='≈ '+moneyUzs(uzs(p.price));
+    }
+    if(detailProduct)terms();
+  }
+  function terms(){
+    const p=detailProduct;
+    if(!p)return;
+    const root=$('#termsSummary'), total=p.price*detailQty;
+    const sum=uzs(total), half=sum==null?null:Math.ceil(sum/2);
+    root.replaceChildren();
+    const plan=el('div','shop-plan');
+    plan.append(el('strong','',tr('Hozir 50%','Сейчас 50%')+' · '+(half==null?money(total/2):'≈ '+moneyUzs(half))),
+      el('span','',tr('O‘zbekistonga kelganda','По прибытии в Узбекистан')+' · '+(half==null?money(total/2):'≈ '+moneyUzs(sum-half))));
+    if(rate){
+      root.append(el('b','detail-estimate',(detailQty>1?detailQty+' × '+money(p.price)+' · ':'')+'≈ '+moneyUzs(sum)));
+      plan.append(el('small','',`CBU · ${rate.date} · `+tr('Aniq summa buyurtmada','Точная сумма при оформлении')));
+    }else plan.append(el('small','',tr('So‘mdagi aniq summa buyurtmada hisoblanadi.','Точная сумма в сумах будет рассчитана при оформлении.')));
+    root.append(plan,el('p','shop-shipping',shipping()));
+  }
+  function selection(){
+    const p=detailProduct;if(!p)return;
+    const c=colors(p)[detailColorIndex],warning=$('#photoWarning');
+    const sz=p.sizes?.length&&!detailSize;
+    const co=colors(p).length&&!c;
+    $('#detailAddBtn').textContent=sz?T[lang].selectSize:co?T[lang].selectColor:T[lang].detailAdd;
+    $('#selectedColorText').textContent=c?color(c):T[lang].selectColor;
+    warning.hidden=!c||!!p.color_images?.[c];
+    warning.replaceChildren();
+    if(!warning.hidden)warning.append(el('span','',tr('Bu rangning alohida surati yo‘q. Galereyadagi surat namunadir.','У этого цвета нет отдельного фото. В галерее показан образец.')),help(p,tr('Rasmni so‘rash ↗','Уточнить цвет ↗')));
+    $('.detail-main-img-wrap').classList.toggle('shop-sample',!warning.hidden);
+    const different=c&&p.color_images?.[c]&&p.images[detailImageIndex]!==p.color_images[c];
+    $('#detailBadge').textContent=!warning.hidden?tr('Namuna','Образец'):different?tr('Tanlov · ','Выбрано · ')+color(c):'🇯🇵 '+badge(p);
+    $('#productSupport').replaceChildren(help(p,tr('O‘lcham va mavjudligini so‘rash ↗','Уточнить размер и наличие ↗')));
+  }
+  function check(){
+    const p=detailProduct;
+    const id=p.sizes?.length&&!p.sizes.includes(detailSize)?'size':colors(p).length&&!colors(p)[detailColorIndex]?'color':null;
+    if(!id)return true;
+    const box=$('#'+id+'Block');
+    box.scrollIntoView?.({block:'center'});box.querySelector('button')?.focus({preventScroll:true});
+    showToast(id==='size'?T[lang].selectSize:T[lang].selectColor);return false;
+  }
+  function guide(){
+    const p=detailProduct,n=productLabel(p),shoe=['shoes','oncloud'].includes(p.category);
+    const root=$('#sizeGuide');root.replaceChildren();
+    const d=el('details','measure');
+    d.append(el('summary','',tr('O‘lchamni qanday tanlayman?','Как выбрать размер?')));
+    d.append(el('p','',shoe?tr('Tik turgan holda ikkala oyoqni tovondan eng uzun barmoqqacha o‘lchang. Kattaroq natijani tanlang. Brend va modelga qarab o‘lcham farq qiladi.','Стоя измерьте обе стопы от пятки до самого длинного пальца. Ориентируйтесь на большую стопу. Размеры отличаются у разных марок и моделей.'):
+       p.category==='accessories'?tr('Paypoq uchun oyoq uzunligini santimetrda o‘lchab, mos oraliqni tanlang.','Для носков измерьте длину стопы в сантиметрах и выберите подходящий диапазон.'):
+       tr('O‘zingizga mos kiyimni tekis yoying. Ustki kiyim uchun ko‘krak kengligi va uzunligini, shim uchun bel va ichki pocha uzunligini o‘lchang. Model o‘lchamlari bilan solishtiring.','Разложите подходящую вещь. Для верха измерьте ширину по груди и длину, для брюк — пояс и внутренний шов. Сравните с мерками модели.')));
+    if(n)d.append(link(`https://www.uniqlo.com/jp/ja/products/E${n[3]}-000/00`,tr('UNIQLO’da modelni ko‘rish ↗','Модель на сайте UNIQLO ↗')));
+    d.append(help(p,tr('Tanlashda yordam ↗','Помощь с выбором ↗')));
+    root.append(d,el('p','size-rule',sizeRule()));
+    $('#sizeLabel').textContent=T[lang].size+(p.category==='oncloud'?' · JP (cm)':p.id==='BD-000001'?' · EU':'');
+  }
+  function reviewSection(root,rows,home=false){
+    root.replaceChildren();
+    root.hidden=rows.length===0;
+    if(!rows.length)return;
+    const d=el('details','review-box');
+    const score=(rows.reduce((acc,v)=>acc+v.stars,0)/rows.length).toFixed(1);
+    d.append(el('summary','',`★ ${score} · `+tr('Xaridorlar fikri','Отзывы покупателей')+` (${rows.length})`));
+    for(const r of rows.slice(0,10)){
+      const part=el('div','feedback-item');
+      const p=products.find(x=>x.id===r.sku);
+      if(home&&p)part.append(button('shop-link',title(p),()=>openProduct(p.id)));
+      part.append(el('strong','', '★'.repeat(r.stars)),el('p','',r.body));
+      d.append(part);
+    }
+    root.append(d);
+  }
+  function detail(){
+    const p=detailProduct;if(!p)return;
+    terms();guide();selection();
+    reviewSection($('#productReviews'),feedbackRows.filter(r=>r.sku===p.id));
+    const related=$('#relatedPicks');related.replaceChildren();
+    const group=q=>['oncloud','shoes'].includes(q.category)?'shoes':q.category;
+    const picks=products.filter(q=>q.id!==p.id&&group(p)===group(q))
+      .sort((a,b)=>Math.abs(a.price-p.price)-Math.abs(b.price-p.price)).slice(0,4);
+    related.hidden=!picks.length;
+    if(picks.length){
+      related.append(el('strong','',tr('O‘xshash mahsulotlar','Похожие товары')));
+      const strip=el('div','picks-row');
+      for(const q of picks){
+        const btn=button('pick','',()=>openProduct(q.id)), img=el('img');
+        img.src=q.image;img.loading='lazy';img.alt='';
+        btn.append(img,el('span','',title(q)),el('b','',money(q.price)));strip.append(btn);
+      }
+      related.append(strip);
+    }
+  }
+  function feedback(card,order){
+    if(order.order_status!=='delivered'||order.payment_status!=='paid'||(!tg?.initData&&!V7.access(order.order_code)))return;
+    const seen=new Set();
+    for(const i of order.items||[]){
+      const sku=i.product_code;
+      if(seen.has(sku)||!/^BD-\d{1,12}$/.test(sku))continue;
+      seen.add(sku);
+      const box=el('details','review-box');
+      box.append(el('summary','',tr('Fikr bildirish','Оценить товар')+' · '+(i.title||sku)));
+      const form=el('form','review-form'),stars=el('select'),body=el('textarea'),agree=el('label'),tick=el('input'),status=el('p');
+      stars.required=true;stars.setAttribute('aria-label',tr('Baho','Оценка'));
+      stars.add(new Option(tr('Bahoni tanlang','Выберите оценку'),''));
+      for(let n=5;n>0;n--)stars.add(new Option('★'.repeat(n),String(n)));
+      body.minLength=3;body.maxLength=500;body.required=true;body.placeholder=tr('Fikringiz. Shaxsiy ma’lumot yozmang.','Ваш отзыв без личных данных.');
+      tick.type='checkbox';tick.required=true;
+      agree.append(tick,document.createTextNode(tr('Fikrimni ismsiz chop etishga roziman','Разрешаю опубликовать мой отзыв без имени')));
+      const send=button('shop-link',tr('Yuborish','Отправить'),null);send.type='submit';
+      status.setAttribute('role','status');form.append(stars,body,agree,send,status);box.append(form);card.append(box);
+      form.onsubmit=async e=>{
+        e.preventDefault();send.disabled=true;
+        const headers={'Content-Type':'application/json'};
+        if(!tg?.initData)headers['X-Order-Token']=V7.access(order.order_code)?.token||'';
+        try{
+          await V7.request(`/api/orders/${encodeURIComponent(order.order_code)}/review`,{method:'POST',headers,body:JSON.stringify({sku,stars:Number(stars.value),body:body.value.trim(),init_data:tg?.initData||'',publish_consent:tick.checked})});
+          form.replaceChildren(el('p','',tr('Rahmat! Fikringiz tekshiruvga yuborildi.','Спасибо! Отзыв отправлен на проверку.')));
+        }catch{
+          send.disabled=false;status.textContent=tr('Yuborilmadi. Aloqa ma’lumotlarini olib tashlang. Har bir mahsulotga bitta fikr yuboriladi.','Не удалось отправить. Уберите контактные данные. На каждый товар можно оставить один отзыв.');
+        }
+      };
+    }
+  }
+  function cart(count){
+    const saved=$('#savedBasket');saved.hidden=!count;saved.replaceChildren();
+    if(count)saved.append(el('span','',tr('Savatda mahsulot bor','В корзине есть товары')+` · ${count}`),
+      button('shop-link',tr('Savatni ochish →','В корзину →'),openCart));
+  }
+  function home(){
+    if(!products.length)return;
+    const benefits=$('#benefits');
+    benefits.hidden=false;benefits.replaceChildren();
+    const summary=el('details','why');
+    summary.append(el('summary','',tr('Taxminan 7–10 kun · O‘zbekistongacha yetkazish narx ichida','Около 7–10 дней · Доставка до Узбекистана включена')),
+      el('p','',shipping()+' '+tr('50% avval, qolgan 50% O‘zbekistonga kelganda. Holatini «Buyurtmalar» bo‘limidan kuzating.','50% сразу, остальные 50% по прибытии в Узбекистан. Статус доступен в разделе «Заказы».')),
+      el('p','',sizeRule()));
+    benefits.append(summary);
+    $('#checkoutTerms').textContent=shipping();
+    const row=$('#collections');row.replaceChildren();row.hidden=false;
+    const seen=new Set();
+    for(const [label,choose] of [
+      [tr('Yangi','Новинки'),p=>true],
+      ['On',p=>p.category==='oncloud'],
+      ['Onitsuka',p=>/^Onitsuka/.test(p.title_uz)],
+      [tr('Qishki','Зима'),p=>/Down Parka|Down Volume/.test(p.title_uz)],
+      [tr('Trikotaj','Трикотаж'),p=>/Sweater|Cardigan/i.test(p.title_uz)],
+      [tr('Shimlar','Брюки'),p=>/Pants|Jeans/.test(p.title_uz)],
+      ['HEATTECH',p=>/HEATTECH/.test(p.title_uz)]]){
+      const picks=products.filter(choose).slice(0,8);
+      if(!picks.length)continue;
+      if(seen.has(picks[0].id)) {const i=picks.findIndex(p=>!seen.has(p.id));if(i>0)picks.unshift(...picks.splice(i,1));}
+      seen.add(picks[0].id);
+      const btn=button('story','',()=>story(label,picks));
+      const img=el('img');img.src=picks[0].image;img.alt='';
+      btn.append(img,el('span','',label));row.append(btn);
+    }
+    reviewSection($('#shopReviews'),feedbackRows,true);
+    const missing=$('#shopRequest');missing.replaceChildren(el('h3','',tr('Izlaganingiz topilmadimi?','Не нашли нужный товар?')),
+      el('p','',tr('Model nomi, rasmi yoki havolasini yuboring. Yaponiyadagi narxi va mavjudligini tekshiramiz.','Отправьте модель, фото или ссылку. Уточним наличие в Японии и стоимость.')),
+      help(null,tr('Adminga yozish ↗','Написать администратору ↗')));
+  }
+  function story(label,items){
+    let at=0;
+    const dlg=el('dialog','story-dialog'),image=el('img'),name=el('h3'),price=el('p'),step=el('strong');
+    const close=button('story-close','×',()=>dlg.close()); close.setAttribute('aria-label',tr('Yopish','Закрыть'));
+    const update=n=>{
+      at=(at+n+items.length)%items.length;
+      const p=items[at];step.textContent=`${label}   ${at+1} / ${items.length}`;
+      image.src=p.image;image.alt=title(p);name.textContent=title(p);
+      price.textContent=money(p.price)+(rate?'  ·  ≈ '+moneyUzs(uzs(p.price)):'');
+    };
+    const bar=el('div','story-bar');
+    const next=button('step','›',()=>update(1)),prev=button('step','‹',()=>update(-1));
+    next.setAttribute('aria-label',tr('Keyingi','Далее'));prev.setAttribute('aria-label',tr('Oldingi','Назад'));
+    next.hidden=prev.hidden=items.length===1;
+    bar.append(prev,button('visit-product',tr('Mahsulotni ko‘rish','К товару'),()=>{dlg.close();openProduct(items[at].id);}),next);
+    dlg.append(step,close,image,name,price,bar);document.body.append(dlg);
+    dlg.onclose=()=>dlg.remove();
+    dlg.onkeydown=e=>{if(e.key==='ArrowLeft')update(-1);if(e.key==='ArrowRight')update(1);};
+    let x;image.onpointerdown=e=>{x=e.clientX;};image.onpointerup=e=>{if(Math.abs(e.clientX-x)>45)update(e.clientX<x?1:-1);};
+    update(0);dlg.showModal();
+  }
+  function start(){
+    if(ready)return;ready=true;
+    home();event('visit');
+    for(const id of ['#detailQtyPlus','#detailQtyMinus'])$(id).addEventListener('click',terms);
+    const getRate=async()=>{
+      try{
+        const res=await fetch('/api/rate',{signal:AbortSignal.timeout(95000)});if(!res.ok)throw Error();
+        const fx=await res.json();
+        const age=Date.now()+5*3600000-Date.parse(fx.date+'T00:00:00Z');
+        if(fx.source!=='CBU'||!/^\d+(\.\d{1,8})?$/.test(fx.rate)||Number(fx.rate)<1000||Number(fx.rate)>100000||!(age>=0&&age<8*86400000))throw Error();
+        rate=fx;updatePrices();renderCart();
+      }catch { /* The signed server quote remains mandatory. */ }
+    };
+    getRate();
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden && (!rate||rate.date!==new Date(Date.now()+5*3600000).toISOString().slice(0,10)))getRate();});
+    V7.request('/api/reviews').then(rows=>{
+      if(!Array.isArray(rows)||!rows.length)return;feedbackRows=rows;
+      reviewSection($('#shopReviews'),rows,true);
+      if(detailProduct)reviewSection($('#productReviews'),rows.filter(x=>x.sku===detailProduct.id));
+    }).catch(()=>{});
+  }
+  return {event,prepare,check,selection,feedback,cart,detail,home,start,uzs,updatePrices,color,
+    title(p){const n=productLabel(p);return n?tr(n[1],n[2]):null;}};
+})();

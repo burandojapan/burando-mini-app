@@ -1,4 +1,4 @@
-// Bootstrap the Cloudflare storefront. Only the public catalog uses the Pages API.
+// Bootstrap the Cloudflare storefront. Public catalog and indicative CBU rate use the Pages API.
 // Existing customer operations go straight to the production API, never via a Pages proxy.
 (() => {
   'use strict';
@@ -36,14 +36,14 @@
     history.replaceState(null,'',location.pathname+location.search+(remaining?'#'+remaining:''));
   }
   restoreLegacyCart();
-  const get = new Set(['/api/settings', '/api/banners','/api/products']);
-  const post = new Set(['/api/checkout/quote','/api/order','/api/telegram/orders',
+  const get = new Set(['/api/settings', '/api/banners','/api/products','/api/rate','/api/reviews']);
+  const post = new Set(['/api/shop/event','/api/checkout/quote','/api/order','/api/telegram/orders',
     '/api/telegram/entry','/api/search/image','/api/telegram-link/start',
     '/api/telegram-link/status','/api/telegram-link/revoke',
     '/api/telegram-link/preview','/api/telegram-link/confirm']);
   function allowed(method,path) {
     if (method==='GET') return get.has(path) || /^\/api\/orders\/[a-zA-Z0-9_-]+(?:\/receipt)?$/.test(path);
-    if (method==='POST') return post.has(path) || /^\/api\/orders\/[a-zA-Z0-9_-]+\/(?:access|receipt)$/.test(path);
+    if (method==='POST') return post.has(path) || /^\/api\/orders\/[a-zA-Z0-9_-]+\/(?:access|receipt|review)$/.test(path);
     return false;
   }
   let readyUntil = 0, pending = null;
@@ -88,6 +88,12 @@
     if(url.origin!==location.origin || !url.pathname.startsWith('/api/')) return rawFetch(input,init);
     const method=(init.method||'GET').toUpperCase();
     if(location.origin!==origin || !allowed(method,url.pathname)) throw Error('Unsupported storefront request');
+    if (url.pathname==='/api/rate' && method==='GET') {
+      try {
+        const r=await rawFetch('/api/rate',{...options,signal:AbortSignal.timeout(5500)});
+        if(r.ok && r.headers.get('content-type')?.includes('application/json')) return r;
+      } catch (_) { /* Use the same CBU feed as checkout via the original host. */ }
+    }
     if (url.pathname==='/api/products') {
       try {
         const result=await rawFetch('/api/products',{...options,signal:init.signal});

@@ -30,6 +30,7 @@
       const img=card.querySelector('.product-image-wrap>img');img.decoding='async';
       card.querySelector('.v7-favorite')?.setAttribute('aria-pressed',String(V7.favorites.has(p.id)));
     }
+    window.BurandoShop?.updatePrices();
     if(!cards.length){const button=document.createElement('button');button.className='catalog-reset';button.textContent=text('Barcha mahsulotlarni ko‘rish','Показать все товары');button.onclick=reset;$('#products .empty').append(button);}
   };
   const detail=renderProductDetail;
@@ -37,6 +38,6 @@
     detail();if(!detailProduct)return;
     $('.detail-sale-info')?.remove();$('.market-note')?.remove();
     if(detailProduct.is_sale){const sale=document.createElement('div');sale.className='detail-sale-info';const original=document.createElement('del');original.textContent=money(detailProduct.original_price);sale.append(original,document.createTextNode('−'+detailProduct.discount_percent+'%'));$('#detailPrice').after(sale);}
-    const note=document.createElement('p');note.className='market-note';note.textContent=text('Narxlar USD da. To‘lov chekini buyurtma ichida yuborishingiz mumkin. To‘lov admin tekshiruvidan keyin tasdiqlanadi.','Цены в USD. Чек можно отправить внутри заказа. Оплата подтверждается после проверки администратором.');$('.detail-content').append(note);
+    window.BurandoShop?.detail();
   };
 })();
