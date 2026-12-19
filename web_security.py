@@ -6,6 +6,14 @@ from fastapi.responses import JSONResponse
 from staging_auth import COOKIE, LOGIN, credentials_valid, session_valid, form_response, install_login
 
 
+# Only the exact live storefronts may read the production customer API.
+# Neither Pages preview subdomains nor TEST receive any cross-origin access.
+LIVE_STOREFRONTS = frozenset({
+    "https://burando-live-entry.onrender.com",
+    "https://burando-japan.pages.dev",
+})
+
+
 class BodyTooLarge(Exception):
     pass
 
@@ -61,7 +69,7 @@ def install(app, environment):
             '/api/telegram-link/preview','/api/telegram-link/confirm'
         } or request.url.path.startswith('/api/orders/')
         customer_cors = (environment.name == 'production' and customer_path
-                         and origin == 'https://burando-live-entry.onrender.com')
+                         and origin in LIVE_STOREFRONTS)
         if customer_cors and request.method == 'OPTIONS':
             requested_method=request.headers.get('access-control-request-method','').upper()
             requested_headers={h.strip().lower() for h in request.headers.get('access-control-request-headers','').split(',') if h.strip()}
@@ -123,10 +131,8 @@ def install(app, environment):
         # Only this non-sensitive liveness response is readable by the CDN entrance.
         # No credentials, API CORS, session changes or staging auth exemptions added.
         headers = {"Cache-Control": "no-store", "Vary": "Origin"}
-        entry_origin = {
-            "staging": "https://burando-v7-entry.onrender.com",
-            "production": "https://burando-live-entry.onrender.com",
-        }.get(environment.name)
-        if entry_origin and request.headers.get("origin") == entry_origin:
-            headers["Access-Control-Allow-Origin"] = entry_origin
+        origin = request.headers.get("origin")
+        if ((environment.name == "staging" and origin == "https://burando-v7-entry.onrender.com")
+                or (environment.name == "production" and origin in LIVE_STOREFRONTS)):
+            headers["Access-Control-Allow-Origin"] = origin
         return JSONResponse({"ok": True, "environment": environment.name}, headers=headers)

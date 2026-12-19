@@ -65,6 +65,32 @@ def test_customer_cors_is_exact_origin_no_cookies_and_not_admin():
     assert 'access-control-allow-origin' not in TestClient(make_app('staging')).options('/api/order',headers={**origin,'Access-Control-Request-Method':'POST'}).headers
 
 
+def test_pages_live_isolated_from_test_admin_and_preview():
+    live = TestClient(make_app('production'))
+    origin = 'https://burando-japan.pages.dev'
+    request = {'Origin': origin, 'Access-Control-Request-Method': 'POST',
+               'Access-Control-Request-Headers': 'Content-Type, X-Order-Token'}
+    assert live.get('/healthz', headers=request).headers['access-control-allow-origin'] == origin
+    for path in ['/api/checkout/quote', '/api/order', '/api/orders/BR-X/receipt',
+                 '/api/telegram/entry', '/api/telegram/orders', '/api/telegram-link/start',
+                 '/api/settings', '/api/banners', '/api/search/image']:
+        response = live.options(path, headers=request)
+        assert response.status_code == 200
+        assert response.headers['access-control-allow-origin'] == origin
+        assert 'access-control-allow-credentials' not in response.headers
+        assert 'Origin' in response.headers['vary']
+    for path in ['/admin', '/api/admin/orders', '/api/admin/settings', '/api/admin/upload']:
+        assert 'access-control-allow-origin' not in live.options(path, headers=request).headers
+    for url in ['https://burando-mini-test.pages.dev', 'https://build.burando-japan.pages.dev',
+                'https://burando-japan.pages.dev.invalid', 'null']:
+        other = {**request, 'Origin': url}
+        assert 'access-control-allow-origin' not in live.options('/api/order', headers=other).headers
+        assert 'access-control-allow-origin' not in live.get('/healthz', headers=other).headers
+    staging = TestClient(make_app('staging'))
+    assert 'access-control-allow-origin' not in staging.get('/healthz',headers=request).headers
+    assert 'access-control-allow-origin' not in staging.options('/api/order',headers=request).headers
+
+
 def test_webview_login_preserves_protection(monkeypatch):
     monkeypatch.setenv("STAGING_SITE_USER", "tester")
     monkeypatch.setenv("STAGING_SITE_PASSWORD", "a" * 40)
