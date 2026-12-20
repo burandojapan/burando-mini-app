@@ -69,7 +69,7 @@
     return box;
   }
   function productCard(p,old=null,filters={}){
-    const b=button('',()=>showProduct(p),'b-item'),body=el('span'),price=el('strong',money(p.price));
+    const b=button('',()=>showProduct(p),'b-item'),body=el('span'),price=el('strong',money(p.price,p));
     if(old>p.price)price.append(el('del',money(old)));
     const matched=filters.color&&(p.colors_uz||[]).find(c=>S.match({...p,colors_uz:[c]},{color:filters.color}));
     const notes=[matched&&BurandoShop.color(matched),filters.size&&(p.category==='oncloud'&&+filters.size>33?'EU ':'')+filters.size].filter(Boolean);

@@ -117,7 +117,7 @@ let detailImageIndex = 0;
 let productPreviousFocus, productPreviousOverflow;
 
 const $ = s => document.querySelector(s);
-const money = n => `$${Number(n).toFixed(2)}`;
+const money = (n,p) => p?.uniqlo && Number.isInteger(Number(n)) ? "$"+Number(n) : `$${Number(n).toFixed(2)}`;
 const moneyUzs = n => new Intl.NumberFormat(lang === 'ru' ? 'ru-RU' : 'uz-UZ', {maximumFractionDigits:2}).format(Number(n)) + (lang === 'ru' ? ' сум' : ' so‘m');
 
 async function load() {
@@ -432,8 +432,8 @@ function renderProducts() {
       </div>
       <div class="product-info">
         <h3>${esc(title(p))}</h3>
-        <p>${esc(desc(p))}</p>
-        <span class="product-price">${money(p.price)}</span>
+        <p class="${p.uniqlo?'uq-summary':''}">${esc(p.uniqlo?desc(p).split('\n')[0]:desc(p))}</p>
+        <span class="product-price">${money(p.price,p)}</span>
       </div>
       <button class="add-btn" data-product-id="${escAttr(p.id)}" data-open-product="${escAttr(p.id)}">
         ${t.view} →
@@ -456,12 +456,134 @@ function openProduct(id) {
   detailImageIndex = 0;
   const initialPhoto = detailProduct.color_images?.[colors(detailProduct)[detailColorIndex]];
   if(initialPhoto) detailImageIndex = Math.max(0,detailProduct.images.indexOf(initialPhoto));
+  const hint=$("#photoLoading");
+  if(hint)hint.hidden=true;
   renderProductDetail();
   $("#productModal").classList.add("open");
   document.body.style.overflow = "hidden";
   $(".product-detail-body").scrollTop = 0;
   $("#closeProduct").focus({preventScroll:true});
   tg?.HapticFeedback?.impactOccurred("light");
+}
+
+// Only the open item needs its supplier gallery. No extra calls for the catalog grid.
+const galleryRequests = new WeakMap();
+function updatePhotoCount() {
+  const label = $("#detailPhotoCount");
+  if (!label) return;
+  const n=detailProduct?.images?.length||0;
+  label.hidden=!detailProduct?.uniqlo||n<2;
+  label.textContent=label.hidden?"":(detailImageIndex+1)+" / "+n;
+  const strip=$("#detailThumbs"), chosen=strip?.querySelector?.(".active");
+  if(chosen && strip.clientWidth)strip.scrollLeft=chosen.offsetLeft-strip.offsetLeft-(strip.clientWidth-chosen.offsetWidth)/2;
+}
+function renderSourceDetails(){
+  const p=detailProduct, box=$("#sourceDetails");
+  if(!p||!box)return;
+  const info=p.supplierInfo?.[lang]||[];
+  box.hidden=!info.length;
+  box.textContent=info.join("\n");
+}
+function showSupplierLink(p) {
+  const a=$("#supplierGallery");
+  if(!a)return;
+  a.hidden=true;
+  if(!/^E\d{6}-\d{3}\/\d{2}$/.test(p.uniqlo?.ref))return;
+  const color=p.image?.match(/\/item\/(?:jp)?goods_(\d{2})_/)?.[1];
+  a.href='https://www.uniqlo.com/jp/ja/products/'+p.uniqlo.ref+(color?'?colorDisplayCode='+color:'');
+  a.textContent=lang==='ru'?'Фото и характеристики на сайте UNIQLO ↗':'UNIQLO’da rasmlar va xususiyatlarni ko‘rish ↗';
+  a.hidden=false;
+}
+function addSupplierImages(p, info) {
+  if(!p.uniqlo || info?.ref!==p.uniqlo.ref || !Array.isArray(info.images))return false;
+  const known=new Set(p.images.map(u=>u.split('?')[0]));
+  const extra=info.images.slice(0,40).filter(u=>{
+    if(!/^https:\/\/image\.uniqlo\.com\/UQ\/ST3\/(?:jp|AsianCommon)\/imagesgoods\/\d{6,9}\/(?:sub|feature)\/(?:jp)?goods_\d{6,9}_(?:sub|feature)\d+(?:_3x4)?\.jpg\?width=900$/.test(u))return false;
+    const key=u.split('?')[0];if(known.has(key))return false;
+    known.add(key);return true;
+  });
+  const current=p===detailProduct?p.images[detailImageIndex]:null;
+  p.images.splice(1,0,...extra);
+  p.supplierInfo=info.facts;
+  if(p===detailProduct){
+    if(current)detailImageIndex=Math.max(0,p.images.indexOf(current));
+    renderSourceDetails();
+    if(extra.length)renderProductPhotos();
+  }
+  return true;
+}
+// Some regional listings provide only a colour cover in their public HTML.
+// Use the same product number as the displayed cover and the standard UNIQLO
+// image slots. Never put a missing resource or a swatch into the gallery.
+function officialPhoto(p,slot) {
+  const ref=/^E(\d{6})-(\d{3})\/\d{2}$/.exec(p.uniqlo?.ref);
+  const cover=/^https:\/\/image\.uniqlo\.com\/UQ\/ST3\/(?:jp|AsianCommon)\/imagesgoods\/(\d{6}(?:\d{3})?)\/item\/(?:jp)?goods_\d{2}_\1_3x4\.jpg(?:\?.*)?$/.exec(p.image);
+  if(!ref||!cover||ref[1]+(ref[2]==='000'?'':ref[2])!==cover[1])return '';
+  if(!/^(?:j|a|f)[1-9]\d?$/.test(slot))return '';
+  const id=cover[1], jp=slot[0]!=='a', feature=slot[0]==='f';
+  const folder=feature?'feature':'sub';
+  return 'https://image.uniqlo.com/UQ/ST3/'+(jp?'jp':'AsianCommon')+'/imagesgoods/'+id+'/'+folder+'/'+(jp?'jp':'')+'goods_'+id+'_'+folder+slot.slice(1)+(feature?'':'_3x4')+'.jpg?width=900';
+}
+function photoReady(url) {
+  if(!url)return Promise.resolve(false);
+  return new Promise(resolve=>{
+    const img=new Image();
+    const finish=ok=>{clearTimeout(clock);img.onload=img.onerror=null;resolve(ok);};
+    const clock=setTimeout(()=>finish(false),5200);
+    img.referrerPolicy='no-referrer';
+    img.decoding='async';
+    img.onload=()=>finish(img.naturalWidth>=240&&img.naturalHeight>=200);
+    img.onerror=()=>finish(false);
+    img.src=url;
+  });
+}
+async function supplementGallery(p){
+  const slots=['j3','a11','f1','a14','a17','j6'];
+  const following={j3:'j4',j4:'j5',j6:'j7',a11:'a12',a14:'a15',a17:'a18',f1:'f2',f2:'f3',f3:'f4',f4:'f5'};
+  const found=[];
+  const lane=async()=>{
+    while(slots.length&&p===detailProduct){
+      const slot=slots.shift();
+      const url=officialPhoto(p,slot);
+      if(!url||!await photoReady(url))continue;
+      found.push(url);
+      if(following[slot])slots.push(following[slot]);
+    }
+  };
+  await Promise.all([lane(),lane(),lane()]);
+  if(p!==detailProduct||!found.length)return false;
+  return addSupplierImages(p,{ref:p.uniqlo.ref,images:found.sort(),facts:p.supplierInfo});
+}
+async function loadProductGallery(p){
+  if(!p.uniqlo||!/^BD-\d{6}$/.test(p.id)||!p.images?.length||galleryRequests.has(p))return;
+  if(p.images.some(u=>/\/(sub|feature)\//.test(u)))return;
+  galleryRequests.set(p,true);
+  const hint=$("#photoLoading");
+  if(hint){
+    hint.hidden=false;
+    hint.textContent=lang==='ru'?'Загружаем дополнительные фото…':'Qo‘shimcha rasmlar yuklanmoqda…';
+  }
+  try{
+    if(window.BurandoLiveStore?.active){
+      try{
+        const response=await fetch('/api/uniqlo/'+p.id,{signal:AbortSignal.timeout(3800)});
+        if(response.ok) addSupplierImages(p,await response.json());
+      }catch{ /* Colour thumbnails remain available while loading detail shots. */ }
+    }
+    if(!p.images.some(u=>/\/(sub|feature)\//.test(u)) && !await supplementGallery(p))galleryRequests.delete(p);
+  }catch{galleryRequests.delete(p);}
+  finally{if(hint&&detailProduct===p)hint.hidden=true;}
+}
+function renderProductPhotos() {
+  const imgs = detailProduct.images?.length ? detailProduct.images : [detailProduct.image];
+  $("#detailThumbs").innerHTML = imgs.map((img, i) => `
+    <button type="button" class="detail-thumb ${i === detailImageIndex ? "active" : ""}" data-detail-image="${i}" aria-label="${lang==='ru'?'Фото':'Rasm'} ${i+1}" aria-pressed="${i === detailImageIndex}">
+      <img decoding="async" referrerpolicy="no-referrer" src="${escAttr(img)}" alt="">
+    </button>
+  `).join("");
+
+  updatePhotoCount();
+  document.dispatchEvent?.(new Event("burando:gallery"));
 }
 
 function renderProductDetail() {
@@ -472,7 +594,7 @@ function renderProductDetail() {
 
   $("#detailCode").textContent = detailProduct.id;
   $("#detailTitle").textContent = title(detailProduct);
-  $("#detailPrice").textContent = money(detailProduct.price);
+  $("#detailPrice").textContent = money(detailProduct.price,detailProduct);
   $("#detailDesc").textContent = desc(detailProduct);
   $("#detailBadge").textContent = `🇯🇵 ${badge(detailProduct)}`;
   $("#detailMainImage").src = imgs[detailImageIndex] || imgs[0];
@@ -480,11 +602,10 @@ function renderProductDetail() {
   $("#detailQty").textContent = detailQty;
   $("#detailAddBtn").textContent = t.detailAdd;
 
-  $("#detailThumbs").innerHTML = imgs.map((img, i) => `
-    <button type="button" class="detail-thumb ${i === detailImageIndex ? "active" : ""}" data-detail-image="${i}" aria-label="${lang==='ru'?'Фото':'Rasm'} ${i+1}" aria-pressed="${i === detailImageIndex}">
-      <img src="${escAttr(img)}" alt="">
-    </button>
-  `).join("");
+  renderProductPhotos();
+  showSupplierLink(detailProduct);
+  renderSourceDetails();
+  loadProductGallery(detailProduct);
 
   const sizes = detailProduct.sizes || [];
   $("#sizeBlock").style.display = sizes.length ? "block" : "none";
@@ -518,6 +639,7 @@ function selectDetailImage(index) {
   detailImageIndex = index;
   $("#detailMainImage").src = imgs[index];
   document.querySelectorAll(".detail-thumb").forEach((el, i) => { el.classList.toggle("active", i === index); el.setAttribute('aria-pressed',String(i===index)); });
+  updatePhotoCount();
   // Browsing the photo gallery must not overwrite a deliberate choice.
   updateColorPhotoNote();
 }
@@ -617,7 +739,7 @@ function renderCart() {
 
   $("#cartCount").textContent = count;
   const totalUzs=window.BurandoShop?.uzs(total);
-  $("#cartTotal").innerHTML = `${money(total)}${totalUzs!=null?`<small class="cart-uzs">≈ ${esc(moneyUzs(totalUzs))}</small>`:''}`;
+  $("#cartTotal").innerHTML = `${money(total,list.every(x=>x.uniqlo)?list[0]:null)}${totalUzs!=null?`<small class="cart-uzs">≈ ${esc(moneyUzs(totalUzs))}</small>`:''}`;
   $("#checkoutBtn").disabled = !count;
   window.BurandoShop?.cart(count);
 
@@ -637,7 +759,7 @@ function renderCart() {
         </div>
         <button class="remove" data-remove-item="${escAttr(x.key)}">${t.remove}</button>
       </div>
-      <b class="cart-line-total">${money(x.price * x.qty)}</b>
+      <b class="cart-line-total">${money(x.price * x.qty,x)}</b>
     </div>
   `).join("") : `<div class="empty">${t.empty}</div>`;
 }

@@ -49,8 +49,10 @@ export async function catalog(request, key, fetcher = fetch) {
   if (request.method !== 'GET') return json({detail:'Method not allowed'},405);
   if (path === '/api/rate') return ratePreview(fetcher);
   if (path === '/api/health') return json({ok:true,environment:'production',storefront:'burando-japan',version:2});
-  if (path !== '/api/products') return json({detail:'Not found'},404);
+  const photoRequest=path.match(/^\/api\/uniqlo\/(BD-\d{6})$/);
+  if (!photoRequest && path !== '/api/products') return json({detail:'Not found'},404);
   if (!/^sb_publishable_[a-zA-Z0-9_-]+$/.test(key)) return json({detail:'Catalog unavailable'},503);
+  if (photoRequest) return uniqloDetails(photoRequest[1],key,fetcher);
   const url = new URL('/rest/v1/products',PROJECT);
   const batch = 800;
   url.search = new URLSearchParams({select:COLUMNS,active:'eq.true',order:'id.desc',limit:String(batch)});
@@ -102,4 +104,79 @@ export async function ratePreview(fetcher=fetch, now=Date.now()) {
     currentFx={data,until:now+900000};
     return json(data);
   } catch {return json({detail:'Rate unavailable'},503);}
+}
+
+
+// Fetch the public product page only for a real, active catalog entry.
+// Return only the supplier's matching product photos and unambiguous facts.
+const jpPhoto = /^https:\/\/image\.uniqlo\.com\/UQ\/ST3\/(?:jp|AsianCommon)\/imagesgoods\/(\d{6}(?:\d{3})?)\/(sub|feature)\/(?:jp)?goods_\1_\2\d{1,3}(?:_3x4)?\.jpg$/;
+const jpRef = /^E(\d{6})-(\d{3})\/\d{2}$/;
+const fibres = {
+  '綿':['paxta','хлопок'], 'ポリエステル':['poliester','полиэстер'],
+  'ポリウレタン':['elastan','эластан'], 'ナイロン':['neylon','нейлон'],
+  '毛':['jun','шерсть'], '羊毛':['qo‘y juni','овечья шерсть'],
+  'アクリル':['akril','акрил'], 'レーヨン':['viskoza','вискоза'],
+  '麻':['zig‘ir tolasi','лён'], 'カシミヤ':['kashmir','кашемир'],
+  '絹':['ipak','шёлк'], 'リヨセル':['liotsell','лиоцелл'],
+  'ポリプロピレン':['polipropilen','полипропилен']
+};
+export function publicDetails(html, ref) {
+  const parts=jpRef.exec(ref);
+  if (!parts || html.length>3500000) return null;
+  const [,model,suffix]=parts;
+  const article=model+(suffix==='000'?'':suffix);
+  // Restrict parsing to public markup, excluding scripts, templates and styles.
+  const body=html.replace(/(["'])\/\/image\.uniqlo\.com\//g,'$1https://image.uniqlo.com/').replace(/<(script|style|template)\b[^>]*>[\s\S]*?<\/\1\s*>/gi,' ');
+  const content=body.replace(/<[^>]*>/g,' ').replace(/&nbsp;|&#160;/g,' ').replace(/\s+/g,' ');
+  const primary=content.match(/商品番号\s*[:：]\s*(\d{6})\b/)?.[1];
+  const paths=[];
+  for(const m of body.matchAll(/https:\/\/image\.uniqlo\.com\/UQ\/ST3\/[\w/]+\.jpg(?=[?"'\s<\\),&]|$)/g)){
+    const path=m[0];
+    if(!paths.includes(path))paths.push(path);
+    if(paths.length>180)break;
+  }
+  if(!paths.some(p=>p.includes('/imagesgoods/'+article+'/item/')||p.includes('/imagesgoods/'+article+'/sub/')))return null;
+  const images=paths.filter(path=>{
+    const m=jpPhoto.exec(path);
+    return m&&(m[1]===article||(m[2]==='feature'&&m[1]===primary));
+  }).slice(0,40).map(url=>url+'?width=900');
+  const facts={uz:[],ru:[]};
+  function fact(uz,ru){facts.uz.push(uz);facts.ru.push(ru);}
+  const section=content.match(/素材\s+([^<>]{3,230}?)\s+取扱い\s+(.{1,90})/u);
+  if(section){
+    const mix=section[1].split(/[,、]/).map(v=>v.trim().match(/^(\d{1,3})[%％]\s*([ァ-ヿ一-龠]+)$/u));
+    if(mix.length<=6&&mix.every(m=>m&&Object.hasOwn(fibres,m[2]))&&mix.reduce((sum,m)=>sum+Number(m[1]),0)===100){
+      const label=i=>mix.map(m=>m[1]+'% '+fibres[m[2]][i]).join(', ');
+      fact('Tarkibi · '+label(0),'Состав · '+label(1));
+    }
+    const wash=section[2];
+    if(wash.startsWith('洗濯機可・ネット使用'))fact('To‘r xaltada mashinada yuviladi','Машинная стирка в мешке');
+    else if(wash.startsWith('洗濯機可'))fact('Mashinada yuvish mumkin','Можно стирать в машине');
+    else if(wash.startsWith('手洗い可'))fact('Qo‘lda yuvish mumkin','Допускается ручная стирка');
+    if(wash.includes('乾燥機不可'))fact('Quritish mashinasida quritmang','Не сушить в сушильной машине');
+  }
+  return {ref,images,facts};
+}
+const jpMemory=new Map();
+export async function uniqloDetails(sku,key,fetcher) {
+  const hit=jpMemory.get(sku);
+  if(hit?.expires>Date.now())return json(hit.value);
+  const url=new URL('/rest/v1/products',PROJECT);
+  url.search=new URLSearchParams({select:'uniqlo,images',active:'eq.true',code:'eq.'+sku,limit:'1'});
+  try{
+    const res=await fetcher(url.href,{method:'GET',redirect:'error',signal:AbortSignal.timeout(4200),headers:{apikey:key,accept:'application/json'}});
+    if(!res.ok)throw Error();
+    const [row]=await res.json();
+    const ref=row?.uniqlo?.ref;
+    if(!jpRef.test(ref))return json({detail:'Not found'},404);
+    const color=list(row.images)[0]?.match(/\/item\/(?:jp)?goods_(\d{2})_/)?.[1];
+    const source='https://www.uniqlo.com/jp/ja/products/'+ref+(color?'?colorDisplayCode='+color:'');
+    const response=await fetcher(source,{method:'GET',redirect:'error',signal:AbortSignal.timeout(7800),headers:{accept:'text/html'},cf:{cacheEverything:true,cacheTtl:21600}});
+    if(!response.ok || !response.headers.get('content-type')?.includes('text/html') || Number(response.headers.get('content-length'))>3500000)throw Error();
+    const value=publicDetails(await response.text(),ref);
+    if(!value)throw Error();
+    if(jpMemory.size>=150)jpMemory.delete(jpMemory.keys().next().value);
+    jpMemory.set(sku,{value,expires:Date.now()+1800000});
+    return json(value);
+  } catch {return json({detail:'Extra photos unavailable'},503);}
 }

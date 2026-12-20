@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="/static/v7.css?v=7.18.1">
   <link rel="stylesheet" href="/static/marketplace.css?v=7.19">
 <link rel="stylesheet" href="/static/telegram-link.css?v=7.18">
-<link rel="stylesheet" href="/static/shop.css?v=8.2">
+<link rel="stylesheet" href="/static/shop.css?v=13">
 <link rel="stylesheet" href="/static/boutique.css?v=9">
   <link rel="stylesheet" href="/static/brand-nav.css?v=12">
 </head>
@@ -150,9 +150,11 @@
       <div class="detail-main-img-wrap">
         <img id="detailMainImage" src="" alt="">
         <button id="zoomDetail" type="button" class="detail-zoom" aria-label="Rasmni kattalashtirish / Увеличить фото"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg></button>
+        <span id="detailPhotoCount" aria-live="polite" hidden></span>
         <span id="detailBadge" class="detail-badge">Japan</span>
       </div>
       <div id="detailThumbs" class="detail-thumbs"></div>
+      <p id="photoLoading" class="color-photo-note" role="status" hidden></p>
       <p id="detailColorPhotoNote" class="color-photo-note" hidden></p>
     </div>
 
@@ -162,6 +164,8 @@
       <div id="detailPrice" class="detail-price"></div>
       <div id="termsSummary"></div>
       <p id="detailDesc" class="detail-desc"></p>
+      <p id="sourceDetails" hidden></p>
+      <a id="supplierGallery" rel="noreferrer noopener" target="_blank" hidden></a>
 
       <div id="sizeBlock" class="variant-block">
         <div class="variant-head">
@@ -292,18 +296,18 @@
   <p id="viewerHint"></p>
 </div>
 <script src="/static/model-names.js?v=8.1"></script>
-<script src="/static/app.js?v=12"></script>
+<script src="/static/app.js?v=14"></script>
 <script src="/static/v7.js?v=11"></script>
-<script src="/static/storefront-ui.js?v=8.1"></script>
+<script src="/static/storefront-ui.js?v=13"></script>
 <script src="/static/catalog-tools.js?v=12"></script>
 <script src="/static/image-search.js?v=7.18"></script>
 <script src="/static/marketplace.js?v=12"></script>
 <script src="/static/telegram-link.js?v=7.18"></script>
 <script src="/static/split-payments.js?v=9"></script>
-<script src="/static/shop.js?v=12"></script>
+<script src="/static/shop.js?v=13"></script>
 <script src="/static/japan.js?v=9"></script>
 <script src="/static/stylist.js?v=9"></script>
-<script src="/static/boutique.js?v=11"></script>
+<script src="/static/boutique.js?v=13"></script>
 <script src="/static/entry-link.js?v=2"></script>
 </body>
 </html>

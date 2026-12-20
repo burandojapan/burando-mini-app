@@ -100,7 +100,7 @@ window.BurandoShop = (()=>{
     plan.append(el('strong','',tr('Hozir 50%','Сейчас 50%')+' · '+(half==null?money(total/2):'≈ '+moneyUzs(half))),
       el('span','',tr('O‘zbekistonga kelganda','По прибытии в Узбекистан')+' · '+(half==null?money(total/2):'≈ '+moneyUzs(sum-half))));
     if(rate){
-      root.append(el('b','detail-estimate',(detailQty>1?detailQty+' × '+money(p.price)+' · ':'')+'≈ '+moneyUzs(sum)));
+      root.append(el('b','detail-estimate',(detailQty>1?detailQty+' × '+money(p.price,p)+' · ':'')+'≈ '+moneyUzs(sum)));
       plan.append(el('small','',`CBU · ${rate.date} · `+tr('Aniq summa buyurtmada','Точная сумма при оформлении')));
     }else plan.append(el('small','',tr('So‘mdagi aniq summa buyurtmada hisoblanadi.','Точная сумма в сумах будет рассчитана при оформлении.')));
     root.append(plan,el('p','shop-shipping',shipping()));
@@ -187,7 +187,7 @@ window.BurandoShop = (()=>{
       for(const q of picks){
         const btn=button('pick','',()=>openProduct(q.id)), img=el('img');
         img.src=q.image;img.loading='lazy';img.alt='';
-        btn.append(img,el('span','',title(q)),el('b','',money(q.price)));strip.append(btn);
+        btn.append(img,el('span','',title(q)),el('b','',money(q.price,q)));strip.append(btn);
       }
       related.append(strip);
     }
@@ -270,7 +270,7 @@ window.BurandoShop = (()=>{
       at=(at+n+items.length)%items.length;
       const p=items[at];step.textContent=`${label}   ${at+1} / ${items.length}`;
       image.src=p.image;image.alt=title(p);name.textContent=title(p);
-      price.textContent=money(p.price)+(rate?'  ·  ≈ '+moneyUzs(uzs(p.price)):'');
+      price.textContent=money(p.price,p)+(rate?'  ·  ≈ '+moneyUzs(uzs(p.price)):'');
     };
     const bar=el('div','story-bar');
     const next=button('step','›',()=>update(1)),prev=button('step','‹',()=>update(-1));

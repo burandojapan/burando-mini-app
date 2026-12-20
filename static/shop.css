@@ -79,3 +79,10 @@ body.search-mode :is(#benefits,#collections,#savedBasket,#shopReviews) {display:
   .why summary{font-size:11.5px}
   .checkout-card {max-height:92dvh;overflow-y:auto}
 }
+
+#products .product-info .uq-summary{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;color:#506374;font-size:12px;line-height:1.42;min-height:2.84em;margin:4px 0 10px}
+#detailDesc,#sourceDetails{white-space:pre-line;line-height:1.58;color:#36495b;font-size:14px;overflow-wrap:anywhere}
+#sourceDetails:not([hidden]){padding:12px 14px;margin:0 0 10px;background:#f2f6f6;border-radius:12px}
+#detailPhotoCount:not([hidden]){position:absolute;right:12px;top:12px;background:#102332d9;color:#fff;font-variant-numeric:tabular-nums;font-size:12px;font-weight:650;border-radius:20px;padding:5px 10px;pointer-events:none}
+#supplierGallery:not([hidden]){display:inline-flex;align-items:center;min-height:40px;color:#126569;line-height:1.4;font-size:13px;font-weight:650;margin:-6px 0 10px;text-decoration:underline;text-underline-offset:3px}
+#detailThumbs{position:relative}

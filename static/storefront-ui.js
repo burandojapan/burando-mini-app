@@ -99,6 +99,13 @@
     $('#viewerCounter').textContent=`${index+1} / ${photos.length}`;
     if(typeof selectDetailImage==='function') selectDetailImage(index);
   }
+  document.addEventListener('burando:gallery',()=>{
+    if(viewer.hidden)return;
+    const current=photos[index];
+    photos=[...document.querySelectorAll('.detail-thumb img')].map(img=>img.src);
+    index=Math.max(0,photos.indexOf(current));
+    $('#viewerCounter').textContent=(index+1)+' / '+photos.length;
+  });
   function open() {
     if(!viewer.hidden) return;
     if(!mainImage.getAttribute('src')) return;
