@@ -66,7 +66,7 @@ def normalize_product(row):
     description_ru = str(row.get("description_ru") or description)
     brand = str(row.get("brand") or "").strip()
     if not brand and "uniqlo" in f"{name} {description} {' '.join(images)}".lower(): brand = "UNIQLO"
-    return {"id":code,"title_uz":name,"title_ru":name,**prices,"category":category_slug(row.get("category")),"brand":brand,"image":images[0] if images else "","images":images,"color_images":color_images,"desc_uz":description_uz,"desc_ru":description_ru,"sizes":sizes,"colors_uz":colors,"colors_ru":colors,"badge_uz":"Original Japan","badge_ru":"Original Japan","active":bool(row.get("active", True))}
+    return {"id":code,"uniqlo":row.get("uniqlo"),"title_uz":name,"title_ru":name,**prices,"category":category_slug(row.get("category")),"brand":brand,"image":images[0] if images else "","images":images,"color_images":color_images,"desc_uz":description_uz,"desc_ru":description_ru,"sizes":sizes,"colors_uz":colors,"colors_ru":colors,"badge_uz":"Original Japan","badge_ru":"Original Japan","active":bool(row.get("active", True))}
 
 
 def sb_headers(write=False, prefer=""):
@@ -77,12 +77,34 @@ def sb_headers(write=False, prefer=""):
     return h
 
 
+async def product_pages(client, admin=False):
+    batch = 800
+    params = {"select": "*", "order": "id.desc", "limit": str(batch)}
+    if not admin:
+        params["active"] = "eq.true"
+    rows = []
+    before = None
+    while True:
+        response = await client.get(f"{SUPABASE_URL}/rest/v1/products", headers=sb_headers(admin), params=dict(params))
+        response.raise_for_status()
+        page = response.json()
+        if not isinstance(page, list) or len(page) > batch or (before and page and int(page[0]["id"]) >= before):
+            raise ValueError("Invalid product page")
+        rows.extend(page)
+        if len(page) < batch:
+            return rows
+        last = int(page[-1]["id"])
+        if last <= 0 or (before and last >= before):
+            raise ValueError("Invalid cursor")
+        before = last
+        params["id"] = "lt." + str(last)
+
+
 async def load_products():
     if not SUPABASE_URL or not SUPABASE_KEY: return load_local_products()
     try:
         async with httpx.AsyncClient(timeout=15) as client:
-            response = await client.get(f"{SUPABASE_URL}/rest/v1/products", headers=sb_headers(), params={"select":"*","active":"eq.true","order":"id.desc"})
-            response.raise_for_status(); rows = response.json()
+            rows = await product_pages(client)
         return [normalize_product(row) for row in rows]
     except Exception as exc:
         raise HTTPException(503,"Catalog temporarily unavailable") from None
@@ -173,10 +195,12 @@ async def admin_upload_image(file: UploadFile = File(...), x_admin_key: str = He
 @app.get("/api/admin/products")
 async def admin_products(x_admin_key: str = Header(default="")):
     require_admin_key(x_admin_key)
-    async with httpx.AsyncClient(timeout=20) as client:
-        r=await client.get(f"{SUPABASE_URL}/rest/v1/products",headers=sb_headers(True),params={"select":"*","order":"id.desc"})
-    if not r.is_success: raise HTTPException(502,"Mahsulotlarni olishda xato")
-    return r.json()
+    try:
+        async with httpx.AsyncClient(timeout=20) as client:
+            return await product_pages(client, admin=True)
+    except (httpx.HTTPError, KeyError, TypeError, ValueError):
+        raise HTTPException(502, "Mahsulotlarni olishda xato") from None
+
 
 def admin_product_payload(p: AdminProduct, include_code=True):
     uz=(p.description_uz or p.description).strip(); ru=p.description_ru.strip()

@@ -126,6 +126,7 @@ async function load() {
     if (!response.ok) throw new Error("Products load error");
     products = await response.json();
     window.BurandoShop?.prepare(products);
+    indexUniqlo(products);
     initBrands();
     bind();
     translate();
@@ -148,6 +149,18 @@ async function load() {
 }
 
 function bind() {
+  // Japan catalog pictures can live on either of the two official image paths.
+  document.addEventListener('error',e=>{
+    const img=e.target;
+    if(img?.tagName!=='IMG'||!img.src.startsWith('https://image.uniqlo.com/UQ/ST3/'))return;
+    const match=img.src.match(/\/(jp|AsianCommon)\/imagesgoods\/(\d+)\/item\/(?:jp)?goods_(\d{2})_\2_3x4\.jpg(?:\?.*)?$/);
+    if(!match||img.dataset.uqRetry===img.src)return;
+    const [,folder,id,c]=match;
+    const fallback='https://image.uniqlo.com/UQ/ST3/'+(folder==='jp'?'AsianCommon':'jp')+'/imagesgoods/'+id+'/item/'+(folder==='jp'?'':'jp')+'goods_'+c+'_'+id+'_3x4.jpg?width=600';
+    img.dataset.uqRetry=fallback;
+    img.src=fallback;
+  },true);
+
   document.addEventListener('click', catalogAction);
   $("#clearBrand").onclick = () => {
     const current = brandButtons.find(b => b.dataset.catalogBrand === $("#brandFilter").value);
@@ -297,6 +310,8 @@ function setCat(category) {
 }
 
 function title(p) {
+  const localized=p?.uniqlo?.[lang];
+  if(localized&&p.title_uz===p.uniqlo.name)return localized;
   return window.BurandoShop?.title(p) || p?.["title_" + lang] || p?.title || "";
 }
 
@@ -322,17 +337,94 @@ function matchesCatalogCategory(p, category) {
 function catalogText(value) {
   return value.toLowerCase().replace(/[‘’ʻʼ`'´]/g,'').replace(/ё/g,'е').replace(/[-–|_/]+/g,' ').trim();
 }
+const uqAudience = {
+  men:['Erkaklar','Мужчины'],women:['Ayollar','Женщины'],unisex:['Uniseks','Унисекс'],
+  kids:['Bolalar','Дети'],baby:['Chaqaloqlar','Малыши']
+};
+const uqKinds = {
+  outer:['Ustki kiyim','Верхняя одежда'],tees:['Futbolkalar','Футболки'],shirts:['Ko‘ylak va polo','Рубашки и поло'],
+  knit:['Trikotaj','Трикотаж'],sweat:['Hudi va svitshot','Худи и свитшоты'],pants:['Shim va jinsi','Брюки и джинсы'],
+  dress:['Ko‘ylak va yubka','Платья и юбки'],inner:['Ichki kiyim','Бельё'],socks:['Paypoqlar','Носки'],
+  home:['Uy kiyimi','Для дома'],goods:['Aksessuarlar','Аксессуары'],footwear:['Oyoq kiyim','Обувь']
+};
+function uqLabel(pair){return pair?.[lang==='ru'?1:0]||'';}
+function uqFilters(){
+  const visible=$("#brandFilter").value==='UNIQLO';
+  $("#uniqloFilters").hidden=!visible;
+  const who=$("#uqWho"), what=$("#uqWhat");
+  if(!visible){who.value=what.value='';return;}
+  function options(el, labels, heading, values) {
+    const value=el.value;
+    el.innerHTML='<option value="">'+heading+'</option>'+Object.entries(labels)
+      .filter(([key])=>values.has(key))
+      .map(([key,pair])=>'<option value="'+key+'">'+uqLabel(pair)+'</option>').join('');
+    el.value=values.has(value)?value:'';
+    el.setAttribute('aria-label',heading);
+    el.onchange=()=>renderProducts();
+  }
+  // Facet choices come from the full catalog, independent of the current price/size filter.
+  options(who,uqAudience,uqLabel(['Kim uchun','Для кого']),uqAvailable.who);
+  options(what,uqKinds,uqLabel(['Barcha turlar','Все виды']),uqAvailable.kinds[who.value]||uqAvailable.all);
+}
+const uqAvailable={who:new Set(),all:new Set(),kinds:{}};
+function indexUniqlo(rows){
+  for(const p of rows){
+    const item=p.uniqlo;
+    if(!item)continue;
+    const {who,kind,ref}=item;
+    uqAvailable.who.add(who);
+    uqAvailable.all.add(kind);
+    (uqAvailable.kinds[who]??=new Set()).add(kind);
+    if(who==='unisex')for(const w of ['men','women'])(uqAvailable.kinds[w]??=new Set()).add(kind);
+    p.searchExtras=[p.searchExtras,ref,item.uz,item.ru,who,kind,...(uqKinds[kind]||[]),...(uqAudience[who]||[])].join(' ');
+  }
+}
+let catalogPageIndex=0, catalogFilterKey='', catalogResultCount=0;
+function catalogWindow(list,terms){
+  const size=36;
+  const key=JSON.stringify([activeCategory,terms,$('#favoritesFilter').classList.contains('selected'),
+    ...['brandFilter','sizeFilter','minPrice','maxPrice','sortProducts','uqWho','uqWhat'].map(k=>$('#'+k).value)]);
+  if(key!==catalogFilterKey){catalogPageIndex=0;catalogFilterKey=key;}
+  catalogResultCount=list.length;
+  const pages=Math.ceil(list.length/size), pager=$('#catalogPager');
+  catalogPageIndex=Math.min(catalogPageIndex,Math.max(0,pages-1));
+  pager.hidden=pages<=1;
+  if(pages>1){
+    const move=i=>{
+      catalogPageIndex=Math.max(0,Math.min(pages-1,i));
+      renderProducts();
+      $('#products').scrollIntoView?.({block:'start'});
+    };
+    const prev=$('#catalogPrev'),next=$('#catalogNext'),select=$('#catalogPage');
+    prev.disabled=catalogPageIndex===0;next.disabled=catalogPageIndex===pages-1;
+    prev.setAttribute('aria-label',uqLabel(['Oldingi sahifa','Предыдущая страница']));
+    next.setAttribute('aria-label',uqLabel(['Keyingi sahifa','Следующая страница']));
+    select.setAttribute('aria-label',uqLabel(['Sahifa','Страница']));
+    select.innerHTML=Array.from({length:pages},(_,i)=>'<option value="'+i+'">'+(i*size+1)+'–'+Math.min(list.length,(i+1)*size)+' / '+list.length+'</option>').join('');
+    select.value=String(catalogPageIndex);
+    prev.onclick=()=>move(catalogPageIndex-1);
+    next.onclick=()=>move(catalogPageIndex+1);
+    select.onchange=()=>move(Number(select.value));
+  }
+  return list.slice(catalogPageIndex*size,(catalogPageIndex+1)*size);
+}
 function renderProducts() {
+  uqFilters();
+  const who=$('#uqWho').value, what=$('#uqWhat').value;
   const terms = catalogText($("#search").value).split(/\s+/).filter(Boolean);
   const t = T[lang];
 
   const list = products.filter(p => {
-    const categoryMatch = matchesCatalogCategory(p, activeCategory);
+    if(who && p.uniqlo?.who!==who && !(p.uniqlo?.who==='unisex' && ['men','women'].includes(who)))return false;
+    if(what && p.uniqlo?.kind!==what)return false;
+    if(!matchesCatalogCategory(p, activeCategory))return false;
+    if(!terms.length)return true;
     const text = catalogText(`${title(p)} ${desc(p)} ${p.title_uz} ${p.id} ${p.brand || ""} ${p.searchExtras || ""}`);
-    return categoryMatch && terms.every(term=>text.includes(term));
+    return terms.every(term=>text.includes(term));
   });
 
-  $("#products").innerHTML = list.length ? list.map(p => `
+  const page=catalogWindow(list,terms);
+  $("#products").innerHTML = list.length ? page.map(p => `
     <article class="product-card" data-product-id="${escAttr(p.id)}" data-open-product="${escAttr(p.id)}">
       <div class="product-image-wrap">
         <img src="${escAttr(p.image)}" alt="${escAttr(title(p))}" loading="lazy">

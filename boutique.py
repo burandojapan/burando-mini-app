@@ -126,7 +126,8 @@ def install(app, ns, db):
         cfg = change.settings
         if cfg.promos:
             old = (await read()).settings.promos
-            catalog = await db("GET", "products", params={"select":"code,price,active","active":"eq.true"})
+            catalog = await db("GET", "products", params={"select":"code,price,active","active":"eq.true",
+                               "code":"in.("+",".join(sorted({offer.sku for offer in cfg.promos}))+")"})
             prices = {p["code"]:amount(p["price"]) for p in catalog}
             for o in cfg.promos:
                 if o.active and o not in old and o.unit_usd >= prices.get(o.sku,0):

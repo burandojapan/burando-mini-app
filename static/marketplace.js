@@ -19,7 +19,7 @@
     $('#favoriteCount').textContent=V7.favorites.size;
     $('#favoriteCount').hidden=!V7.favorites.size;
     const cards=[...document.querySelectorAll('#products .product-card')];
-    $('#catalogCount').textContent=text(`${cards.length} ta mahsulot`,ruCount(cards.length,'товар','товара','товаров'));
+    $('#catalogCount').textContent=text(`${catalogResultCount} ta mahsulot`,ruCount(catalogResultCount,'товар','товара','товаров'));
     for(const card of cards){
       const p=products.find(p=>p.id===card.dataset.productId);if(!p)continue;
       const body=card.querySelector('.product-info');
@@ -32,6 +32,8 @@
           heading.textContent=name.slice(prefix.length).trim();
       }
       const variants=[];
+      if(p.uniqlo?.who)variants.push(uqLabel(uqAudience[p.uniqlo.who]));
+      if(p.uniqlo?.limited)variants.push(text('Ayrim variantlar','Отдельные варианты'));
       if(p.sizes?.length)variants.push(text(`${p.sizes.length} ta razmer`,ruCount(p.sizes.length,'размер','размера','размеров')));
       const colors=p['colors_'+document.documentElement.lang]||p.colors_uz||[];
       if(colors.length)variants.push(text(`${colors.length} ta rang`,ruCount(colors.length,'цвет','цвета','цветов')));

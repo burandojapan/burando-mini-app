@@ -121,3 +121,12 @@ body.brand-picked :is(#boutiqueBar,#collections,#shopReviews),#activeFilterSumma
   .brand-choice {font-size:13px}
   .japan-hero .hero-content {padding:24px 32px 12px}
 }
+
+#uniqloFilters:not([hidden]),#catalogPager:not([hidden]) {display:flex;align-items:center;gap:10px;margin:4px 0 16px}
+#uniqloFilters select,#catalogPager select,#catalogPager button {font:inherit;font-size:14px;font-weight:600;min-height:44px;color:var(--brand-ink);background:white;border:1px solid var(--brand-line);border-radius:12px;padding:0 10px;min-width:0}
+#uniqloFilters select {flex:1;width:calc(50% - 5px)}
+#catalogPager:not([hidden]) {margin:20px 0;justify-content:center}
+#catalogPager button {width:48px;font-size:21px;background:var(--brand-ink);color:white}
+#catalogPager button:disabled {opacity:.32}
+#catalogPager select {font-variant-numeric:tabular-nums;text-align:center}
+#products .product-variants {white-space:normal}

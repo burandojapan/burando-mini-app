@@ -17,7 +17,7 @@
     const sort=$('#sortProducts');
     sort.setAttribute('aria-label',text('Saralash: ','Сортировка: ')+sort.options[sort.selectedIndex].text);
     sort.parentElement.classList.toggle('selected',sort.value!=='new');
-    const n=document.querySelectorAll('#products .product-card').length;
+    const n=catalogResultCount;
     $('#applyFilters').textContent=text(`Ko‘rsatish (${n})`,`Показать (${n})`);
   }
   function translate() {
@@ -39,7 +39,7 @@
   }
   $('#openFilters').onclick=open;$('#closeFilters').onclick=()=>close();
   modal.onclick=e=>{if(e.target===modal)close();};
-  $('#resetFilters').onclick=()=>{fields.forEach(id=>$('#'+id).value='');$('#filterError').textContent='';renderProducts();summary();};
+  $('#resetFilters').onclick=()=>{$('#uqWho').value=$('#uqWhat').value='';fields.forEach(id=>$('#'+id).value='');$('#filterError').textContent='';renderProducts();summary();};
   $('#applyFilters').onclick=()=>{
     const min=$('#minPrice'),max=$('#maxPrice');
     if(!min.checkValidity()||!max.checkValidity()||(min.value&&max.value&&Number(min.value)>Number(max.value))){

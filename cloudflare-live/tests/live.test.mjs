@@ -146,3 +146,21 @@ test('storefront reads public merchandising only',async()=>{
   await assert.rejects(fetch('/api/admin/boutique'));
   assert.deepEqual(calls.slice(1),[[api+'/api/boutique','GET']]);
 });
+
+test('cursor pages include older shoes and reject a repeated database page',async()=>{
+  const request=new Request(origin+'/api/products');
+  const page=Array.from({length:800},(_,i)=>({...item,id:1610-i,code:'BD-'+(1610-i)}));
+  let calls=0;
+  const r=await catalog(request,key,async address=>{
+    const q=new URL(address).searchParams;
+    const top=1610-calls*800;
+    assert.equal(q.get('id'),calls?'lt.'+(top+1):null);
+    calls++;
+    return Response.json(page.slice(0,Math.min(800,top)).map((p,i)=>({...p,id:top-i,code:'BD-'+(top-i)})),{status:206});
+  });
+  const rows=await r.json();
+  assert.equal(calls,3);
+  assert.equal(new Set(rows.map(p=>p.id)).size,1610);
+  assert.equal(rows.at(-1).id,'BD-1');
+  assert.equal((await catalog(request,key,async()=>Response.json(page))).status,503);
+});

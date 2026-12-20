@@ -64,3 +64,23 @@ test('empty brands disappear and changing brands preserves cart lines and prices
   assert.equal(run('cartData()[0].id'),'BD-0');assert.equal(run('cartData()[0].price'),100);
   assert.equal(run('cartData()[0].size'),'42');assert.equal(run('cartData()[0].qty'),1);
 });
+
+test('UNIQLO filters, pages and search reach the entire catalog without losing other brands',()=>{
+  const big=Array.from({length:1770},(_,i)=>({...rows[5],code:'BD-'+(500+i),
+    uniqlo:{ref:'E'+(490000+i)+'-000/00',who:i%2?'women':'men',kind:i%2?'tees':'outer'}}));
+  const {pick,get,run,render}=fixture([...big,...rows.slice(0,3)]);
+  run('indexUniqlo(products)');
+  assert.equal(pick('uniqlo').length,36);
+  assert.equal(run('catalogResultCount'),1770);
+  get('#catalogNext').onclick();
+  assert.equal(render()[0],'BD-536');
+  get('#uqWho').value='women';
+  assert.equal(render()[0],'BD-501');
+  assert.equal(run('catalogResultCount'),885);
+  get('#search').value='491769';
+  assert.deepEqual(render(),['BD-2269']);
+  assert.equal(get('#catalogPager').hidden,true);
+  get('#search').value='';
+  assert.deepEqual(pick('oncloud'),['BD-0','BD-1']);
+  assert.equal(get('#uqWho').value,'');
+});

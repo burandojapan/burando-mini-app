@@ -1,6 +1,6 @@
 // Public storefront rows only. Checkout and all private data remain on FastAPI.
 export const PROJECT = 'https://rnzubppxzbpbubacpfno.supabase.co';
-export const COLUMNS = 'id,code,name,price,price_uzs,sale_price,sale_price_uzs,sale_start,sale_end,category,description,description_uz,description_ru,images,sizes,colors,color_images,active';
+export const COLUMNS = 'id,code,name,price,price_uzs,sale_price,sale_price_uzs,sale_start,sale_end,category,description,description_uz,description_ru,images,sizes,colors,color_images,active,uniqlo';
 const aliases = {'oyoq kiyim':'shoes',soat:'watches',kiyim:'clothes',kosmetika:'beauty',aksessuar:'accessories',aksessuarlar:'accessories'};
 const str = value => String(value ?? '');
 function list(v) {
@@ -39,7 +39,7 @@ export function normalizeProduct(row, now = Date.now()) {
   const description = str(row.description);
   const category = str(row.category).trim().toLowerCase();
   const brand = str(row.brand).trim() || (/uniqlo/i.test([name,description,...images].join(' ')) ? 'UNIQLO' : '');
-  return {id,title_uz:name,title_ru:name,price:is_sale?discount:original,original_price:original,is_sale,discount_percent:is_sale?Math.floor((Math.round(original*100)-Math.round(discount*100))*100/Math.round(original*100)):0,original_price_uzs:baseUzs,price_uzs:is_sale&&saleUzs!==null?saleUzs:baseUzs,category:aliases[category] || category || 'accessories',brand,image:images[0] || '',images,color_images,desc_uz:str(row.description_uz || description),desc_ru:str(row.description_ru || description),sizes:list(row.sizes),colors_uz:colors,colors_ru:colors,badge_uz:'Original Japan',badge_ru:'Original Japan',active:row.active===true};
+  return {id,uniqlo:row.uniqlo??null,title_uz:name,title_ru:name,price:is_sale?discount:original,original_price:original,is_sale,discount_percent:is_sale?Math.floor((Math.round(original*100)-Math.round(discount*100))*100/Math.round(original*100)):0,original_price_uzs:baseUzs,price_uzs:is_sale&&saleUzs!==null?saleUzs:baseUzs,category:aliases[category] || category || 'accessories',brand,image:images[0] || '',images,color_images,desc_uz:str(row.description_uz || description),desc_ru:str(row.description_ru || description),sizes:list(row.sizes),colors_uz:colors,colors_ru:colors,badge_uz:'Original Japan',badge_ru:'Original Japan',active:row.active===true};
 }
 export function json(body,status=200) {
   return new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','X-Robots-Tag':'noindex, nofollow'}});
@@ -52,17 +52,30 @@ export async function catalog(request, key, fetcher = fetch) {
   if (path !== '/api/products') return json({detail:'Not found'},404);
   if (!/^sb_publishable_[a-zA-Z0-9_-]+$/.test(key)) return json({detail:'Catalog unavailable'},503);
   const url = new URL('/rest/v1/products',PROJECT);
-  url.search = new URLSearchParams({select:COLUMNS,active:'eq.true',order:'id.desc',limit:'1000'});
+  const batch = 800;
+  url.search = new URLSearchParams({select:COLUMNS,active:'eq.true',order:'id.desc',limit:String(batch)});
   const controller = new AbortController();
-  const timer = setTimeout(()=>controller.abort(),10000);
+  const timer = setTimeout(()=>controller.abort(),20000);
   try {
-    const response = await fetcher(url.href,{
-      method:'GET', redirect:'manual', signal:controller.signal,
-      headers:{apikey:key,accept:'application/json'}
-    });
-    if (response.status !== 200) throw Error('Catalog unavailable');
-    const rows = await response.json();
-    if (!Array.isArray(rows)) throw Error('Invalid catalog');
+    const rows = [];
+    let before = Infinity;
+    // The database caps each response. Cursor pages keep old links accessible
+    // even when another product is published between two reads.
+    for (;;) {
+      const response = await fetcher(url.href,{
+        method:'GET', redirect:'manual', signal:controller.signal,
+        headers:{apikey:key,accept:'application/json'}
+      });
+      if (![200,206].includes(response.status)) throw Error('Catalog unavailable');
+      const page = await response.json();
+      if (!Array.isArray(page) || page.length>batch || (before<Infinity && page[0]?.id>=before)) throw Error('Invalid page');
+      rows.push(...page);
+      if(page.length < batch) break;
+      const last=Number(page.at(-1).id);
+      if(!Number.isSafeInteger(last)||last<=0||last>=before)throw Error('Invalid cursor');
+      before=last;
+      url.searchParams.set('id','lt.'+last);
+    }
     const now = Date.now();
     return json(rows.filter(row=>row.active===true).map(row=>normalizeProduct(row,now)));
   } catch {

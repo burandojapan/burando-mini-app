@@ -1,6 +1,6 @@
 """V7 additions, reusing the existing FastAPI application and catalog."""
 
-import hashlib, json, time, uuid
+import hashlib, json, time, uuid, re
 from collections import defaultdict, deque
 from datetime import datetime, timezone
 from urllib.parse import urlparse
@@ -208,15 +208,22 @@ def install(app, ns):
         return {"ok": True}
 
     async def cart_snapshot(raw_items):
-        rows = await db("GET", "products", params={"select": "*", "active": "eq.true"})
-        catalog = {p["id"]: p for p in [ns.normalize_product(r) for r in rows]}
+        try:
+            requested = [ns.Item(**raw) for raw in raw_items]
+        except Exception:
+            raise HTTPException(400, "Invalid cart item") from None
+        codes = sorted({item.id for item in requested})
+        if all(re.fullmatch(r"BD-[0-9]{1,12}", code) for code in codes):
+            # Only these server-priced items are needed for the quote.
+            rows = await db("GET", "products", params={"select": "*", "active": "eq.true",
+                            "code": "in.(" + ",".join(codes) + ")"})
+            catalog = {p["id"]: p for p in map(ns.normalize_product, rows)}
+        else:
+            # Older stores can use a non-BD code or a numeric fallback id.
+            catalog = {p["id"]: p for p in await ns.load_products()}
         items = []
         total = amount(0)
-        for raw in raw_items:
-            try:
-                item = ns.Item(**raw)
-            except Exception:
-                raise HTTPException(400, "Invalid cart item")
+        for item in requested:
             p = catalog.get(item.id)
             if not p:
                 raise HTTPException(400, "Product unavailable")
