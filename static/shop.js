@@ -56,10 +56,11 @@ window.BurandoShop = (()=>{
   function prepare(list){
     for(const p of list){
       const n=productLabel(p);
-      if(!p.brand && /^Onitsuka Tiger\b/i.test(p.title_uz))p.brand='Onitsuka Tiger';
-      if(!p.brand&&p.category==='oncloud')p.brand='On';
-      if(!p.brand)p.brand=['Nike','adidas','CANMAKE'].find(x=>p.title_uz?.toLowerCase().startsWith(x.toLowerCase()+' '))||'';
-      p.searchExtras=[...(n||[]),...(p.colors_uz||[]).flatMap(c=>[c,...(Object.hasOwn(names,c)?names[c]:[])])].join(' ');
+      const brand=String(p.brand||'').trim(), name=String(p.title_uz||'').trim();
+      if (/^Onitsuka Tiger\b/i.test(name)) p.brand='Onitsuka Tiger';
+      else if (p.category==='oncloud'||/^on(?:[ -]?(?:cloud|running))?$/i.test(brand)||/^On (?:Running|Cloud)/i.test(name)) p.brand='On';
+      else p.brand=['Nike','adidas','UNIQLO','Onitsuka Tiger','CANMAKE'].find(x=>x.toLowerCase()===brand.toLowerCase()||name.toLowerCase().startsWith(x.toLowerCase()+' '))||brand;
+      p.searchExtras=[...(n||[]),p.brand==='On'?'On Cloud OnCloud On Running':'',...(p.colors_uz||[]).flatMap(c=>[c,...(Object.hasOwn(names,c)?names[c]:[])])].join(' ');
       // Keep only product-sized pictures in the gallery, never swatch chips.
       const seen=new Set();
       const images=(p.images||[]).filter(url=>{
@@ -232,13 +233,13 @@ window.BurandoShop = (()=>{
     const benefits=$('#benefits');
     benefits.hidden=false;benefits.replaceChildren();
     const summary=el('details','why');
-    summary.append(el('summary','',tr('Taxminan 7–10 kun · O‘zbekistongacha yetkazish narx ichida','Около 7–10 дней · Доставка до Узбекистана включена')),
+    summary.append(el('summary','',tr('O‘zbekistonga taxminan 7–10 kunda','В Узбекистан примерно за 7–10 дней')),
       el('p','',shipping()+' '+tr('50% avval, qolgan 50% O‘zbekistonga kelganda. Holatini «Buyurtmalar» bo‘limidan kuzating.','50% сразу, остальные 50% по прибытии в Узбекистан. Статус доступен в разделе «Заказы».')),
       el('p','',sizeRule()));
     benefits.append(summary);
     window.Boutique?.home();
     $('#checkoutTerms').textContent=shipping();
-    const row=$('#collections');row.replaceChildren();row.hidden=false;
+    const row=$('#collections');row.replaceChildren();row.hidden=!!window.Boutique;
     const seen=new Set();
     for(const [label,choose] of [
       [tr('Yangi','Новинки'),p=>true],

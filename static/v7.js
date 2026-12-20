@@ -402,10 +402,9 @@ const V7 = {
   },
   translateExtras() {
     document.documentElement.lang = lang;
-    document.querySelector("#favoritesFilter").textContent = this.text(
-      "♡ Sevimlilar",
-      "♡ Избранное",
-    );
+    const favoriteButton = document.querySelector("#favoritesFilter");
+    favoriteButton.title = this.text("Sevimlilar", "Избранное");
+    favoriteButton.setAttribute("aria-label", favoriteButton.title);
     document.querySelector("#sortProducts").options[0].text = this.text(
       "Yangi kelganlar",
       "Новинки",
@@ -431,7 +430,7 @@ const V7 = {
   async boot() {
     // The local catalog controls are usable even during a backend cold start.
     document.querySelector("#favoritesFilter").onclick = (e) => {
-      e.target.classList.toggle("selected");
+      e.currentTarget.classList.toggle("selected");
       renderProducts();
     };
     document.querySelector("#sortProducts").onchange = renderProducts;

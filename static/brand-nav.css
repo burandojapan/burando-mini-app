@@ -1,0 +1,123 @@
+/* BURANDO storefront. The five logos are served by the same origin as the catalog. */
+:root {--brand-ink:#132232;--brand-paper:#f5f7f9;--brand-line:#dfe5ea;--brand-red:#de1a2d}
+html,body {background:var(--brand-paper);color:var(--brand-ink)}
+.topbar,.topbar.has-social {height:64px;background:var(--brand-ink);padding:6px 16px;gap:4px}
+.topbar .brand,.topbar.has-social .brand {gap:9px}
+.topbar .brand h1,.topbar.has-social .brand h1 {font-size:20px;line-height:1.12;letter-spacing:2px}
+.topbar .brand span,.topbar.has-social .brand span {font-size:8px;letter-spacing:3.2px}
+.topbar .brand .jp-mark,.topbar.has-social .brand .jp-mark {width:30px;height:30px;box-shadow:none;background:#ed2034}
+.header-actions,.header-actions #v7TopContacts {gap:2px}
+.header-actions #v7TopContacts a,.header-actions #favoritesFilter {width:40px;height:44px;border:0}
+.header-actions #langBtn,.topbar.has-social #langBtn {border:0;padding:0 8px;font-size:12px;white-space:nowrap}
+#favoritesFilter {position:relative;display:grid;place-items:center;padding:0}
+#favoritesFilter svg,#clearBrand svg,.brand-tick svg {width:21px;height:21px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.8}
+#favoritesFilter.selected svg {fill:currentColor}
+#favoriteCount {position:absolute;right:0;top:1px;font-size:10px;line-height:16px;min-width:16px;background:var(--brand-red);border-radius:12px}
+#searchPanel {top:64px;background:var(--brand-ink);padding:0 16px 14px}
+#searchPanel #searchForm {height:44px;min-height:44px;border-radius:12px}
+#searchPanel #submitSearch {height:44px;color:#536474;background:white}
+#searchPanel #search {padding:10px 0}
+#searchPanel #search::placeholder {font-size:14px;color:#627184}
+#v7Banner {max-width:900px;margin:0 auto;border-radius:0}
+.japan-hero {height:auto;min-height:0;background-position:50% 57%;border-radius:0}
+.japan-hero .hero-overlay {background:linear-gradient(95deg,#08121eeb,#0b1420a1 46%,#10151c14 90%)}
+.japan-hero::after,#heroLabel,#heroSubtitle {display:none}
+.japan-hero .hero-content {padding:18px 18px 5px}
+.japan-hero .hero-content h2 {margin:0;font-size:clamp(22px,6.4vw,28px);line-height:1.06;letter-spacing:-.75px}
+#benefits {color:inherit;background:transparent;border:0}
+#benefits .why {padding:0}
+#benefits summary {display:flex;align-items:center;gap:7px;min-height:44px;list-style:none;font-size:12px;font-weight:600;padding:6px 0}
+#benefits summary::-webkit-details-marker {display:none}
+#benefits summary::before {content:"✈︎";font-size:17px}
+#benefits summary::after {content:"";width:6px;height:6px;border-top:1.5px solid;border-right:1.5px solid;transform:rotate(45deg);margin-left:3px}
+#benefits details[open] summary::after {transform:rotate(135deg)}
+#benefits details[open] {padding:0 12px 1px;border-radius:12px;background:#fff;color:var(--brand-ink);margin:8px 0}
+#benefits .why p {font-size:13px}
+body.has-promotion:not(.search-mode) .japan-hero {display:block;background:#fff}
+body.has-promotion .japan-hero :is(.hero-overlay,#heroTitle) {display:none}
+body.has-promotion .japan-hero .hero-content {color:var(--brand-ink);padding:0 16px}
+
+main {--gutter:14px;padding:0 var(--gutter) 28px}
+#brandNav {margin:0 calc(-1 * var(--gutter));padding:9px 13px 16px;background:white;border-bottom:1px solid var(--brand-line)}
+#brandNav[hidden],.brand-choice[hidden],#clearBrand[hidden],body.search-mode #brandNav,
+body.brand-picked :is(#boutiqueBar,#collections,#shopReviews),#activeFilterSummary.only-brand {display:none}
+.brand-nav-heading {display:flex;align-items:center;justify-content:space-between;padding:0 4px;min-height:44px;margin-bottom:6px}
+.brand-nav-heading h2,.section-title h3 {font-size:19px;letter-spacing:-.45px;line-height:1.15;font-weight:750;margin:0}
+#clearBrand,.brand-choice {appearance:none;border:0;background:none;padding:0;color:inherit}
+#clearBrand {display:flex;align-items:center;gap:4px;color:#bf1729;font-size:13px;min-height:44px;font-weight:600}
+#clearBrand svg {width:16px;height:16px}
+#brandChoices {display:flex;gap:5px;justify-content:space-around;align-items:flex-start}
+.brand-choice {display:flex;flex:1 1 0;max-width:20%;min-width:0;align-items:center;flex-direction:column;gap:8px;font-size:clamp(10px,2.85vw,12px);font-weight:650;line-height:1.15;white-space:nowrap;border-radius:18px}
+.brand-badge {display:grid;place-items:center;position:relative;width:min(93%,69px);aspect-ratio:1;border-radius:50%;box-shadow:0 0 0 1px #dce2e7,0 2px 6px #0d29400a}
+.brand-badge img {position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:var(--mark-size,56%);height:var(--mark-size,56%);object-fit:contain}
+.brand-choice[data-category="oncloud"] {--mark-size:79%}
+.brand-choice[data-category="nike"] {--mark-size:66%}
+.brand-choice[data-category="onitsuka"] {--mark-size:76%}
+.brand-choice[data-category="uniqlo"] {--mark-size:49%}
+.brand-tick {display:none;position:absolute;bottom:-1px;right:-1px;width:17px;height:17px;color:white;background:var(--brand-red);box-shadow:0 0 0 2px white;border-radius:50%;place-items:center}
+.brand-tick svg {width:12px;height:12px;stroke-width:3}
+.brand-choice[aria-pressed="true"] {color:#ba1025}
+.brand-choice[aria-pressed="true"] .brand-badge {box-shadow:0 0 0 2px var(--brand-red)}
+.brand-choice[aria-pressed="true"] .brand-tick {display:grid}
+.brand-choice:active .brand-badge {transform:scale(.97)}
+.market-category-nav {margin:0 calc(-1 * var(--gutter));padding:0;background:transparent}
+.market-category-nav .categories {padding:12px var(--gutter) 4px;gap:6px}
+.market-category-nav .category-btn {flex:1 0 auto;min-height:38px;padding:0 8px;border-radius:28px;background:white;color:var(--brand-ink);box-shadow:inset 0 0 0 1px #dce3e9}
+.market-category-nav .category-btn.active {color:#fff;background:var(--brand-ink);box-shadow:none}
+#boutiqueBar {margin:4px 0 2px;padding:0 0 2px}
+#boutiqueBar .b-nav {font-size:12px;padding:7px 12px;min-height:38px}
+#boutiqueBar [aria-expanded=true] {color:white;background:var(--brand-ink)}
+.section-title {margin:4px 1px 8px;align-items:center;gap:4px}
+.catalog-heading {min-width:0;display:flex;gap:1px 9px;align-items:baseline;flex-wrap:wrap}
+.catalog-heading h3 {overflow-wrap:anywhere}
+.catalog-count {font-size:12px;line-height:1.35;margin:0;color:#536474}
+.section-title .catalog-toolbar {display:flex;flex:none;gap:3px;margin:0}
+.section-title .catalog-toolbar>button,.section-title .sort-control {min-width:42px;min-height:44px;background:none;border:0;padding:0 7px;border-radius:12px}
+.section-title .catalog-toolbar .selected {color:#bb1327}
+#filterCount {background:#bb1327}
+#activeFilterSummary {margin:0 0 10px}
+#products {gap:12px}
+#products .product-card {border:0;border-radius:16px;box-shadow:0 0 0 1px #142a3e0a,0 3px 12px #0f1b2d08}
+#products .product-image-wrap {padding:0;background:#f0f2f4}
+#products .product-image-wrap img {aspect-ratio:1.27;object-fit:contain;background:white;mix-blend-mode:multiply}
+#products .product-code {position:absolute;inset:auto auto 5px 9px;font-size:9px;color:#50606e;padding:2px 4px;border-radius:5px;background:#ffffffdc;letter-spacing:.1px}
+#products .v7-favorite {width:44px;height:44px;right:3px;top:3px;background:transparent;color:var(--brand-ink)}
+#products .v7-favorite svg {width:31px;height:31px;background:#ffffffed;padding:6px;border-radius:50%}
+#products .v7-favorite[aria-pressed=true] {color:var(--brand-red)}
+#products .product-info {padding:12px 12px 4px;gap:4px}
+#products .product-brand {letter-spacing:1.25px;color:#536474}
+#products .product-info h3 {font-size:15px;line-height:1.25;letter-spacing:-.24px;min-height:0;font-weight:700}
+#products .product-price {margin-top:auto;padding-top:4px;font-size:18px}
+#products .add-btn {min-height:44px;background:transparent;border:0;color:#304c61;margin:0 12px 4px;padding:0;text-align:left}
+@media(max-width:600px){
+  #filterButtonLabel {position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  .section-title .catalog-toolbar>button {gap:2px;padding:0 2px}
+  .section-title .sort-control {padding:0 1px 0 3px;font-family:inherit}
+  #filterCount {position:absolute;top:0;right:-2px}
+}
+@media(max-width:400px){
+  .topbar,.topbar.has-social {padding-inline:12px}
+  .header-actions #v7TopContacts a,.header-actions #favoritesFilter {width:36px}
+  .topbar.has-social #langBtn {font-size:11px;padding:0 5px}
+}
+@media(max-width:365px){
+  main {--gutter:10px}
+  .topbar,.topbar.has-social {padding-inline:9px}
+  .topbar.has-social .brand h1 {font-size:17px;letter-spacing:1px}
+  .topbar.has-social .brand span {font-size:7px;letter-spacing:2px}
+  .topbar.has-social .brand {gap:6px}
+  .topbar.has-social .brand .jp-mark {width:25px;height:25px}
+  .header-actions #v7TopContacts a,.header-actions #favoritesFilter {width:33px}
+  #brandNav {padding-inline:9px}
+  #brandChoices {gap:3px}
+  .brand-tick {width:15px;height:15px}
+  #products {gap:9px}
+  .section-title h3 {font-size:17px}
+  .market-category-nav .category-btn {padding:0 6px}
+}
+@media(min-width:720px){
+  #brandNav {padding:12px 30px 18px}
+  .brand-badge {width:76px}
+  .brand-choice {font-size:13px}
+  .japan-hero .hero-content {padding:24px 32px 12px}
+}

@@ -15,12 +15,22 @@
   const render=renderProducts;
   renderProducts=function(){
     render();
+    syncBrandNav();
+    $('#favoriteCount').textContent=V7.favorites.size;
+    $('#favoriteCount').hidden=!V7.favorites.size;
     const cards=[...document.querySelectorAll('#products .product-card')];
-    $('#catalogCount').textContent=text(`${cards.length} ta mahsulot · USD`,ruCount(cards.length,'товар','товара','товаров')+' · USD');
+    $('#catalogCount').textContent=text(`${cards.length} ta mahsulot`,ruCount(cards.length,'товар','товара','товаров'));
     for(const card of cards){
       const p=products.find(p=>p.id===card.dataset.productId);if(!p)continue;
       const body=card.querySelector('.product-info');
-      if(p.brand){const brand=document.createElement('span');brand.className='product-brand';brand.textContent=p.brand;body.prepend(brand);}
+      if(p.brand){
+        const brand=document.createElement('span');brand.className='product-brand';
+        brand.textContent=p.brand;body.prepend(brand);
+        const heading=body.querySelector('h3'), name=heading.textContent;
+        const prefix=p.brand==='On' && /^On Running /i.test(name)?'On Running':p.brand;
+        if(name.toLowerCase().startsWith(prefix.toLowerCase()+' ') && name.slice(prefix.length).trim())
+          heading.textContent=name.slice(prefix.length).trim();
+      }
       const variants=[];
       if(p.sizes?.length)variants.push(text(`${p.sizes.length} ta razmer`,ruCount(p.sizes.length,'размер','размера','размеров')));
       const colors=p['colors_'+document.documentElement.lang]||p.colors_uz||[];

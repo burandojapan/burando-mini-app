@@ -11,6 +11,7 @@
     $('#filterCount').hidden=!count;$('#filterCount').textContent=count;
     $('#openFilters').classList.toggle('selected',!!count);
     const parts=[brand,size?text('Razmer: ','Размер: ')+size:'',min||max?`$${min||'0'}–${max?'$'+max:'∞'}`:''].filter(Boolean);
+    $('#activeFilterSummary').classList.toggle('only-brand',!!brand && count===1);
     $('#activeFilterSummary').textContent=parts.join(' · ');$('#activeFilterSummary').hidden=!parts.length;
     const favorites=$('#favoritesFilter');favorites.setAttribute('aria-pressed',String(favorites.classList.contains('selected')));
     const sort=$('#sortProducts');

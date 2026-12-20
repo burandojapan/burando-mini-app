@@ -32,6 +32,14 @@
       if(key==='offers'&&promotions().length)b.append(el('span',promotions().length));
       bar.append(b);
     }
+    const stories=button(T('To‘plamlar','Подборки'),()=>{
+      const row=$('#collections');
+      row.hidden=!row.hidden;
+      stories.setAttribute('aria-expanded',String(!row.hidden));
+    },'b-nav');
+    stories.setAttribute('aria-controls','collections');
+    stories.setAttribute('aria-expanded','false');
+    bar.append(stories);
     if(panel?.open)panel.close();
     ctx={};history=[];
   }

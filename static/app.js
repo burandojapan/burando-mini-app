@@ -8,13 +8,12 @@ const T = {
   uz: {
     search: "Mahsulot yoki brend qidiring...",
     All: "Barchasi", kids: "Bolalar",
-    uniqlo: "👕 UNIQLO",
-    oncloud: "👟 On Cloud",
-    shoes: "👟 Oyoq kiyim",
-    watches: "⌚ Soat",
-    clothes: "👕 Kiyim",
-    beauty: "🧴 Kosmetika",
-    accessories: "🎒 Aksessuar",
+    brands: "Brendlar", clearBrand: "Tozalash",
+    shoes: "Oyoq kiyim",
+    watches: "Soat",
+    clothes: "Kiyim",
+    beauty: "Kosmetika",
+    accessories: "Aksessuar",
     view: "Ko‘rish",
     add: "Savatga",
     cart: "🛍 Savat",
@@ -38,9 +37,9 @@ const T = {
     selectColor: "Rangni tanlang",
     added: "Savatga qo‘shildi",
     detailAdd: "Savatga qo‘shish",
-    productsTitle: "Yaponiyadan mahsulotlar",
+    productsTitle: "Katalog",
     heroLabel: "🇯🇵 DIRECT FROM JAPAN",
-    heroTitle: "Yaponiya<br>endi yanada yaqin.",
+    heroTitle: "Yaponiya endi<br>yanada yaqin!",
     heroSubtitle: "Yaponiyadan original mahsulotlar",
     badge1: "✓ Original",
     badge2: "🇯🇵 Japan",
@@ -58,13 +57,12 @@ const T = {
   ru: {
     search: "Найти товар или бренд...",
     All: "Все", kids: "Детям",
-    uniqlo: "👕 UNIQLO",
-    oncloud: "👟 On Cloud",
-    shoes: "👟 Обувь",
-    watches: "⌚ Часы",
-    clothes: "👕 Одежда",
-    beauty: "🧴 Косметика",
-    accessories: "🎒 Аксессуары",
+    brands: "Бренды", clearBrand: "Сбросить",
+    shoes: "Обувь",
+    watches: "Часы",
+    clothes: "Одежда",
+    beauty: "Косметика",
+    accessories: "Аксессуары",
     view: "Подробнее",
     add: "В корзину",
     cart: "🛍 Корзина",
@@ -88,9 +86,9 @@ const T = {
     selectColor: "Выберите цвет",
     added: "Добавлено в корзину",
     detailAdd: "Добавить в корзину",
-    productsTitle: "Товары из Японии",
+    productsTitle: "Каталог",
     heroLabel: "🇯🇵 DIRECT FROM JAPAN",
-    heroTitle: "Япония<br>теперь ещё ближе.",
+    heroTitle: "Япония стала<br>ещё ближе!",
     heroSubtitle: "Оригинальные товары из Японии",
     badge1: "✓ Оригинал",
     badge2: "🇯🇵 Japan",
@@ -128,14 +126,12 @@ async function load() {
     if (!response.ok) throw new Error("Products load error");
     products = await response.json();
     window.BurandoShop?.prepare(products);
+    initBrands();
     bind();
     translate();
     renderProducts();
     renderCart();
     document.querySelector('#v7Loading').hidden = true;
-    const brands = [...new Set(products.map(p => p.brand).filter(Boolean))];
-    const select = document.querySelector('#brandFilter');
-    for (const brand of brands) { const option = document.createElement('option'); option.value = brand; option.textContent = brand; select.append(option); }
     for (const size of [...new Set(products.flatMap(p => p.sizes || []))]) { const option = document.createElement('option'); option.value = size; option.textContent = size; document.querySelector('#sizeFilter').append(option); }
     const params = new URLSearchParams(location.search);
     const launch=params.get('tgWebAppStartParam') || tg?.initDataUnsafe?.start_param || '';
@@ -153,6 +149,12 @@ async function load() {
 
 function bind() {
   document.addEventListener('click', catalogAction);
+  $("#clearBrand").onclick = () => {
+    const current = brandButtons.find(b => b.dataset.catalogBrand === $("#brandFilter").value);
+    $("#brandFilter").value = "";
+    renderProducts();
+    current?.focus({preventScroll:true});
+  };
   $("#langBtn").onclick = () => {
     lang = lang === "uz" ? "ru" : "uz";
     localStorage.setItem("burando_lang", lang);
@@ -221,6 +223,8 @@ function translate() {
   $("#colorLabel").textContent = t.color;
   $("#detailAddBtn").textContent = t.detailAdd;
   $("#sectionProductsTitle").textContent = t.productsTitle;
+  $("#brandHeading").textContent = t.brands;
+  $("#clearBrandLabel").textContent = t.clearBrand;
   $("#heroLabel").textContent = t.heroLabel;
   $("#heroTitle").innerHTML = t.heroTitle;
   $("#heroSubtitle").textContent = t.heroSubtitle;
@@ -239,8 +243,36 @@ function translate() {
   buildCategories();
 }
 
+// The logo row and filter sheet share the same brand selection.
+const brandButtons = [...document.querySelectorAll("#brandChoices [data-catalog-brand]")];
+function initBrands() {
+  const brands = new Set(products.map(p => p.brand).filter(Boolean));
+  for (const button of brandButtons) button.hidden = !brands.has(button.dataset.catalogBrand);
+  $("#brandNav").hidden = !brandButtons.some(b => !b.hidden);
+  for (const brand of brands) {
+    const button = brandButtons.find(b => b.dataset.catalogBrand === brand);
+    $("#brandFilter").append(new Option(button?.getAttribute("aria-label") || brand, brand));
+  }
+}
+
+function syncBrandNav() {
+  const brand = $("#brandFilter").value;
+  const selected = brandButtons.find(b => b.dataset.catalogBrand === brand && !b.hidden);
+  for (const button of brandButtons) button.setAttribute("aria-pressed", String(button === selected));
+  $("#clearBrand").hidden = !brand;
+  document.body.classList.toggle("brand-picked", !!brand);
+  const name = selected?.getAttribute("aria-label") || brand;
+  const type = activeCategory === "sale" ? "SALE" : T[lang][activeCategory];
+  $("#sectionProductsTitle").textContent = name || (activeCategory === "All" ? T[lang].productsTitle : type);
+  for (const button of $("#categories").children) {
+    const active = (button.dataset.category || "sale") === activeCategory && !(brand && activeCategory === "All");
+    button.classList.toggle("active", active);
+    button.setAttribute("aria-pressed", String(active));
+  }
+}
+
 function buildCategories() {
-  const cats = ["All", "shoes", "uniqlo", "oncloud", "clothes", "kids", "watches", "beauty", "accessories"].filter(c=>c==="All"||products.some(p=>matchesCatalogCategory(p,c)));
+  const cats = ["All", "shoes", "clothes", "kids", "watches", "beauty", "accessories"].filter(c=>c==="All"||products.some(p=>matchesCatalogCategory(p,c)));
   const t = T[lang];
   $("#categories").innerHTML = cats.map(c => `
     <button class="category-btn ${c === activeCategory ? "active" : ""}" data-category="${escAttr(c)}">
@@ -250,6 +282,14 @@ function buildCategories() {
 }
 
 function setCat(category) {
+  const button = brandButtons.find(b => b.dataset.category === category && !b.hidden);
+  $("#brandFilter").value = button?.dataset.catalogBrand || "";
+  if (button) {
+    category = "All";
+    $("#favoritesFilter").classList.remove("selected");
+    $("#categories").scrollLeft = 0;
+  }
+  if (!button && (category === "oncloud" || category === "uniqlo")) category = "All";
   const found = products.some(p=>category==='sale'?p.is_sale:matchesCatalogCategory(p,category));
   activeCategory = found ? category : 'All';
   buildCategories();
@@ -681,7 +721,8 @@ function catalogAction(event) {
   const el=event.target.closest?.('[data-category],[data-open-product],[data-detail-image],[data-detail-size],[data-detail-color],[data-cart-delta],[data-remove-item]');
   if(!el) return;
   const data=el.dataset;
-  if(data.category!==undefined) setCat(data.category);
+  if(data.catalogBrand && data.catalogBrand === $("#brandFilter").value) $("#clearBrand").click();
+  else if(data.category!==undefined) setCat(data.category);
   else if(data.openProduct!==undefined) openProduct(data.openProduct);
   else if(data.detailImage!==undefined) selectDetailImage(Number(data.detailImage));
   else if(data.detailSize!==undefined) selectSize(data.detailSize);

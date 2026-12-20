@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta name="theme-color" content="#ffffff">
+  <meta name="theme-color" content="#132232">
   <title>BURANDO — Japan Store</title>
   <link rel="stylesheet" href="/static/style.css?v=7.18">
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
@@ -12,6 +12,7 @@
 <link rel="stylesheet" href="/static/telegram-link.css?v=7.18">
 <link rel="stylesheet" href="/static/shop.css?v=8.2">
 <link rel="stylesheet" href="/static/boutique.css?v=9">
+  <link rel="stylesheet" href="/static/brand-nav.css?v=11">
 </head>
 <body>
 <div id="v7Loading" class="v7-loading" role="status"><strong>BURANDO</strong><span class="v7-dot"></span><p>Yaponiya endi yanada yaqin</p><p id="v7LoadMessage">Yuklanmoqda… / Загрузка…</p><button id="v7Retry" hidden>Qayta urinish / Повторить</button></div>
@@ -27,6 +28,10 @@
     <button id="ordersBtn">📦 <span id="ordersBtnText">Buyurtmalarim</span></button>
     <button id="langBtn">UZ / RU</button>
     <nav id="v7TopContacts" class="v7-contacts header-social" aria-label="Aloqa / Контакты"></nav>
+    <button id="favoritesFilter" type="button" aria-pressed="false" aria-label="Sevimlilar">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5 4 13A5.6 5.6 0 0 1 12 5.2 5.6 5.6 0 0 1 20 13Z"/></svg>
+      <span id="favoriteCount" hidden></span>
+    </button>
     <button id="cartBtn" aria-label="Cart">🛒 <span id="cartCount">0</span></button>
   </div>
 </header>
@@ -41,13 +46,14 @@
   <div id="imageSearchResult" class="image-search-result" hidden><span id="imageSearchSummary" role="status"></span><button id="clearImageSearch" type="button">Tozalash</button></div>
 </section>
 
-<nav class="market-category-nav" aria-label="Kategoriyalar / Категории"><div id="categories" class="categories"></div></nav>
+<section id="v7Banner" class="v7-banner" aria-label="Aksiyalar" hidden></section>
 
 <section class="japan-hero">
   <div class="hero-overlay"></div>
   <div class="hero-content">
     <div id="heroLabel" class="japan-label">🇯🇵 DIRECT FROM JAPAN</div>
-    <h2 id="heroTitle">Yaponiya<br>endi yanada yaqin.</h2>
+    <h2 id="heroTitle">Yaponiya endi<br>yanada yaqin!</h2>
+    <div id="benefits" class="store-benefits" hidden></div>
     <p id="heroSubtitle">Yaponiyadan original mahsulotlar</p>
     <div class="hero-badges">
       <span id="heroBadge1">✓ Original</span>
@@ -59,29 +65,51 @@
 
 <main>
 
-  <section id="v7Banner" class="v7-banner" aria-label="Aksiyalar" hidden></section>
-  <div id="benefits" class="store-benefits" hidden></div>
+  <section id="brandNav" aria-labelledby="brandHeading" hidden>
+    <div class="brand-nav-heading">
+      <h2 id="brandHeading">Brendlar</h2>
+      <button type="button" id="clearBrand" hidden><span id="clearBrandLabel">Tozalash</span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></svg></button>
+    </div>
+    <div id="brandChoices">
+      <button type="button" class="brand-choice" data-category="adidas" data-catalog-brand="adidas" aria-label="adidas" aria-pressed="false" aria-controls="products" hidden>
+        <span class="brand-badge"><img src="/static/brands/adidas.svg" alt="" width="64" height="64"><span class="brand-tick" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg></span></span>
+        <span>adidas</span>
+      </button>
+      <button type="button" class="brand-choice" data-category="oncloud" data-catalog-brand="On" aria-label="On Cloud" aria-pressed="false" aria-controls="products" hidden>
+        <span class="brand-badge"><img src="/static/brands/on.svg" alt="" width="64" height="64"><span class="brand-tick" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg></span></span>
+        <span>On Cloud</span>
+      </button>
+      <button type="button" class="brand-choice" data-category="nike" data-catalog-brand="Nike" aria-label="Nike" aria-pressed="false" aria-controls="products" hidden>
+        <span class="brand-badge"><img src="/static/brands/nike.svg" alt="" width="64" height="64"><span class="brand-tick" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg></span></span>
+        <span>Nike</span>
+      </button>
+      <button type="button" class="brand-choice" data-category="onitsuka" data-catalog-brand="Onitsuka Tiger" aria-label="Onitsuka Tiger" aria-pressed="false" aria-controls="products" hidden>
+        <span class="brand-badge"><img src="/static/brands/tiger.svg" alt="" width="64" height="64"><span class="brand-tick" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg></span></span>
+        <span>Onitsuka</span>
+      </button>
+      <button type="button" class="brand-choice" data-category="uniqlo" data-catalog-brand="UNIQLO" aria-label="UNIQLO" aria-pressed="false" aria-controls="products" hidden>
+        <span class="brand-badge"><img src="/static/brands/uniqlo.svg" alt="" width="64" height="64"><span class="brand-tick" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg></span></span>
+        <span>UNIQLO</span>
+      </button>
+    </div>
+  </section>
+  <nav class="market-category-nav" aria-label="Kategoriyalar / Категории"><div id="categories" class="categories"></div></nav>
   <nav id="boutiqueBar" hidden></nav>
   <section id="collections" class="collections" hidden></section>
   <section id="savedBasket" class="saved-basket" hidden></section>
-  <div class="catalog-toolbar">
-    <button id="openFilters" type="button" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18M8 3v6m8 0v6m-8 0v6"/></svg><span id="filterButtonLabel">Filtrlar</span><b id="filterCount" hidden></b></button>
-    <label class="sort-control"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4v16m-4-4 4 4 4-4M16 20V4m-4 4 4-4 4 4"/></svg><span id="sortButtonLabel">Saralash</span><select id="sortProducts" aria-label="Saralash"><option value="new">Yangi kelganlar</option><option value="asc">Narx: arzonroq</option><option value="desc">Narx: qimmatroq</option></select></label>
-    <button id="favoritesFilter" type="button" aria-pressed="false">♡ Sevimlilar</button>
-  </div>
   <section id="shopReviews" hidden></section>
-  <p id="activeFilterSummary" class="filter-summary" hidden></p>
   <div id="japanResults" hidden></div>
-
   <div class="section-title">
-    <div>
-      <small>BURANDO SELECTION</small>
-      <h3 id="sectionProductsTitle">Yaponiyadan mahsulotlar</h3>
+    <div class="catalog-heading">
+      <h3 id="sectionProductsTitle">Katalog</h3>
       <p id="catalogCount" class="catalog-count" role="status" aria-live="polite"></p>
     </div>
-    <span class="japan-small">日本 🇯🇵</span>
+    <div class="catalog-toolbar">
+      <button id="openFilters" type="button" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18M8 3v6m8 0v6m-8 0v6"/></svg><span id="filterButtonLabel">Filtrlar</span><b id="filterCount" hidden></b></button>
+      <label class="sort-control"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4v16m-4-4 4 4 4-4M16 20V4m-4 4 4-4 4 4"/></svg><span id="sortButtonLabel">Saralash</span><select id="sortProducts" aria-label="Saralash"><option value="new">Yangi kelganlar</option><option value="asc">Narx: arzonroq</option><option value="desc">Narx: qimmatroq</option></select></label>
+    </div>
   </div>
-
+  <p id="activeFilterSummary" class="filter-summary" hidden></p>
   <div id="products" class="products"></div>
   <section id="shopRequest" class="shop-request"></section>
 </main>
@@ -255,18 +283,18 @@
   <p id="viewerHint"></p>
 </div>
 <script src="/static/model-names.js?v=8.1"></script>
-<script src="/static/app.js?v=9"></script>
-<script src="/static/v7.js?v=9"></script>
+<script src="/static/app.js?v=11"></script>
+<script src="/static/v7.js?v=11"></script>
 <script src="/static/storefront-ui.js?v=8.1"></script>
-<script src="/static/catalog-tools.js?v=7.18"></script>
+<script src="/static/catalog-tools.js?v=11"></script>
 <script src="/static/image-search.js?v=7.18"></script>
-<script src="/static/marketplace.js?v=8.1"></script>
+<script src="/static/marketplace.js?v=11"></script>
 <script src="/static/telegram-link.js?v=7.18"></script>
 <script src="/static/split-payments.js?v=9"></script>
-<script src="/static/shop.js?v=10"></script>
+<script src="/static/shop.js?v=11"></script>
 <script src="/static/japan.js?v=9"></script>
 <script src="/static/stylist.js?v=9"></script>
-<script src="/static/boutique.js?v=9"></script>
+<script src="/static/boutique.js?v=11"></script>
 <script src="/static/entry-link.js?v=2"></script>
 </body>
 </html>
