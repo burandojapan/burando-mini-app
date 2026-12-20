@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="/static/marketplace.css?v=7.19">
 <link rel="stylesheet" href="/static/telegram-link.css?v=7.18">
 <link rel="stylesheet" href="/static/shop.css?v=8.2">
+<link rel="stylesheet" href="/static/boutique.css?v=9">
 </head>
 <body>
 <div id="v7Loading" class="v7-loading" role="status"><strong>BURANDO</strong><span class="v7-dot"></span><p>Yaponiya endi yanada yaqin</p><p id="v7LoadMessage">Yuklanmoqda… / Загрузка…</p><button id="v7Retry" hidden>Qayta urinish / Повторить</button></div>
@@ -60,6 +61,7 @@
 
   <section id="v7Banner" class="v7-banner" aria-label="Aksiyalar" hidden></section>
   <div id="benefits" class="store-benefits" hidden></div>
+  <nav id="boutiqueBar" hidden></nav>
   <section id="collections" class="collections" hidden></section>
   <section id="savedBasket" class="saved-basket" hidden></section>
   <div class="catalog-toolbar">
@@ -69,6 +71,7 @@
   </div>
   <section id="shopReviews" hidden></section>
   <p id="activeFilterSummary" class="filter-summary" hidden></p>
+  <div id="japanResults" hidden></div>
 
   <div class="section-title">
     <div>
@@ -141,6 +144,7 @@
         <div id="photoWarning" role="status" hidden></div>
       </div>
 
+      <div id="productStory" hidden></div>
       <div id="productSupport"></div>
       <section id="productReviews" hidden></section>
       <section id="relatedPicks" hidden></section>
@@ -181,6 +185,7 @@
       <textarea id="customerComment" placeholder="Qo‘shimcha izoh..."></textarea>
 
       <div id="checkoutTerms" class="checkout-terms"></div>
+      <div id="promoRow"><input id="promoCode" maxlength="32" autocomplete="off" autocapitalize="characters" spellcheck="false"><button type="button" id="applyPromo">OK</button></div>
       <section id="splitQuote" class="split-quote" aria-live="polite"></section>
       <button type="submit" id="confirmOrder">Buyurtmani tasdiqlash</button>
     </form>
@@ -250,15 +255,18 @@
   <p id="viewerHint"></p>
 </div>
 <script src="/static/model-names.js?v=8.1"></script>
-<script src="/static/app.js?v=8.2"></script>
-<script src="/static/v7.js?v=8.1"></script>
+<script src="/static/app.js?v=9"></script>
+<script src="/static/v7.js?v=9"></script>
 <script src="/static/storefront-ui.js?v=8.1"></script>
 <script src="/static/catalog-tools.js?v=7.18"></script>
 <script src="/static/image-search.js?v=7.18"></script>
 <script src="/static/marketplace.js?v=8.1"></script>
 <script src="/static/telegram-link.js?v=7.18"></script>
-<script src="/static/split-payments.js?v=8.2"></script>
-<script src="/static/shop.js?v=8.2"></script>
+<script src="/static/split-payments.js?v=9"></script>
+<script src="/static/shop.js?v=9"></script>
+<script src="/static/japan.js?v=9"></script>
+<script src="/static/stylist.js?v=9"></script>
+<script src="/static/boutique.js?v=9"></script>
 <script src="/static/entry-link.js?v=2"></script>
 </body>
 </html>

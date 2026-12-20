@@ -28,7 +28,7 @@ const V7 = {
     const r = await fetch(url, {
       ...options,
       cache: "no-store",
-      signal: AbortSignal.timeout(["/api/settings", "/api/banners", "/api/checkout/quote"].includes(url) ? 95000 : 30000),
+      signal: AbortSignal.timeout(["/api/settings", "/api/banners", "/api/boutique", "/api/reviews", "/api/checkout/quote"].includes(url) ? 95000 : 30000),
     });
     const data = await r.json();
     if (!r.ok)

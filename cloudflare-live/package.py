@@ -10,6 +10,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 ROOT = Path(__file__).resolve().parent
 STATIC = ROOT.parent / "static"
 ASSETS = (
+    "boutique.css", "boutique.js", "stylist.js", "japan.js",
     "shop.css", "model-names.js", "shop.js", "app.js", "v7.js", "marketplace.js", "storefront-ui.js", "catalog-tools.js",
     "split-payments.js", "image-search.js", "telegram-link.js", "entry-link.js",
     "style.css", "v7.css", "marketplace.css", "telegram-link.css",
@@ -18,7 +19,7 @@ HEADERS = """/*
   X-Content-Type-Options: nosniff
   Referrer-Policy: no-referrer
   Permissions-Policy: camera=(self), microphone=(), geolocation=()
-  Content-Security-Policy: default-src 'self'; script-src 'self' https://telegram.org; style-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; connect-src 'self' https://burando-mini-app.onrender.com; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self' https://web.telegram.org https://*.telegram.org https://*.telegram.me
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://telegram.org; style-src 'self' 'unsafe-inline'; media-src 'self' https://rnzubppxzbpbubacpfno.supabase.co; img-src 'self' https: data: blob:; connect-src 'self' https://burando-mini-app.onrender.com; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self' https://web.telegram.org https://*.telegram.org https://*.telegram.me
   Cache-Control: no-cache, must-revalidate
 """
 
@@ -28,7 +29,7 @@ def make_assets():
     if "<script " not in html or 'id="checkoutForm"' not in html or 'id="splitQuote"' not in html:
         raise ValueError("Review the production template before deploying")
     html = html.replace('<script src=', '<script defer src=')
-    html = html.replace('<script defer src="https://telegram.org', '<script defer src="/live-store.js?v=2"></script>\n  <script defer src="https://telegram.org')
+    html = html.replace('<script defer src="https://telegram.org', '<script defer src="/live-store.js?v=3"></script>\n  <script defer src="https://telegram.org')
     html = html.replace("</head>", '<link rel="stylesheet" href="/shop.css">\n</head>')
     if html.count('src="/live-store.js') != 1:
         raise ValueError("Missing storefront bootstrap")

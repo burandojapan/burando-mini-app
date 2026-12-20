@@ -36,7 +36,7 @@
     history.replaceState(null,'',location.pathname+location.search+(remaining?'#'+remaining:''));
   }
   restoreLegacyCart();
-  const get = new Set(['/api/settings', '/api/banners','/api/products','/api/rate','/api/reviews']);
+  const get = new Set(['/api/settings', '/api/banners','/api/products','/api/rate','/api/reviews','/api/boutique']);
   const post = new Set(['/api/shop/event','/api/checkout/quote','/api/order','/api/telegram/orders',
     '/api/telegram/entry','/api/search/image','/api/telegram-link/start',
     '/api/telegram-link/status','/api/telegram-link/revoke',

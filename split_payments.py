@@ -57,7 +57,7 @@ def read_quote(secret, token, items, total):
         raise HTTPException(409, 'Hisob muddati tugagan yoki savat o‘zgargan. Hisobni yangilang / Обновите расчёт заказа') from None
 
 
-async def make_quote(secret, items, total):
+async def make_quote(secret, items, total, *, promo="", subtotal=None):
     rate, date = await fetch_rate()
     # Round once for the entire cart. Remainder subtraction keeps the two parts exact.
     total_uzs = (total*Decimal(rate)).quantize(Decimal('1'), rounding=ROUND_HALF_UP)
@@ -67,6 +67,8 @@ async def make_quote(secret, items, total):
     payload = dict(cart_hash=cart_hash(items), total_usd=str(total), total_uzs=str(total_uzs),
                    deposit_uzs=str(deposit), balance_uzs=str(total_uzs-deposit),
                    exchange_rate=rate, exchange_date=date, exchange_source='CBU', expires_at=int(time.time())+900)
+    if promo:
+        payload.update(promo_code=promo, subtotal_usd=str(subtotal), discount_usd=str(subtotal-total))
     return {**payload, 'quote_token': sign_quote(secret, payload)}
 
 

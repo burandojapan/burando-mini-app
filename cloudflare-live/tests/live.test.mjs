@@ -134,3 +134,15 @@ test('review submission goes once to the customer API, admin endpoints never do'
   await assert.rejects(fetch('/api/admin/feedback'));
   assert.deepEqual(calls.slice(1),[[api+'/api/reviews','GET'],[api+'/api/orders/BR-123/review','POST'],[api+'/api/shop/event','POST']]);
 });
+
+test('storefront reads public merchandising only',async()=>{
+  const calls=[];
+  const {fetch}=setup(async (url,init)=>{
+    calls.push([url,init.method]);
+    return Response.json({ok:true,environment:'production'});
+  });
+  await fetch('/api/boutique');
+  await assert.rejects(fetch('/api/boutique',{method:'POST'}));
+  await assert.rejects(fetch('/api/admin/boutique'));
+  assert.deepEqual(calls.slice(1),[[api+'/api/boutique','GET']]);
+});

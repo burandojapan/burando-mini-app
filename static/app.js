@@ -416,6 +416,7 @@ function selectColor(index) {
 function closeProduct() {
   if (!$("#imageViewer").hidden) return;
   $("#productModal").classList.remove("open");
+  window.Boutique?.stop();
   detailProduct = null;
   document.body.style.overflow = productPreviousOverflow || "";
   productPreviousFocus?.focus({preventScroll:true});
@@ -561,6 +562,7 @@ async function submitOrder(e) {
     if (!document.querySelector('#splitConsent')?.checked) throw Error(V7.text('50/50 to‘lov shartlarini tasdiqlang','Подтвердите условия оплаты 50/50'));
     const quote = await V7.ensureSplitQuote(items, total);
     payload.quote_token = quote.quote_token;
+    if (quote.promo_code) payload.promo_code=quote.promo_code;
     payload.telegram_link_token = await window.BurandoTelegramLink?.checkoutToken() || "";
   } catch (err) {
     showToast(err.message); btn.disabled = false; btn.textContent = T[lang].confirm || "Buyurtmani tasdiqlash"; return;
@@ -586,6 +588,7 @@ async function submitOrder(e) {
     }
 
     V7.remember(data.order_code, pending.lookup_token);
+    if ($("#promoCode")) $("#promoCode").value="";
     window.BurandoShop?.event('order');
     localStorage.removeItem('burando_pending_checkout');
     window.BurandoTelegramLink?.checkoutDone();

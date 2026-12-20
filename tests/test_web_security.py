@@ -71,7 +71,7 @@ def test_pages_live_isolated_from_test_admin_and_preview():
     request = {'Origin': origin, 'Access-Control-Request-Method': 'POST',
                'Access-Control-Request-Headers': 'Content-Type, X-Order-Token'}
     assert live.get('/healthz', headers=request).headers['access-control-allow-origin'] == origin
-    for path in ['/api/checkout/quote', '/api/order', '/api/orders/BR-X/receipt',
+    for path in ['/api/boutique','/api/checkout/quote', '/api/order', '/api/orders/BR-X/receipt',
                  '/api/telegram/entry', '/api/telegram/orders', '/api/telegram-link/start',
                  '/api/settings', '/api/banners', '/api/search/image']:
         response = live.options(path, headers=request)
@@ -79,7 +79,7 @@ def test_pages_live_isolated_from_test_admin_and_preview():
         assert response.headers['access-control-allow-origin'] == origin
         assert 'access-control-allow-credentials' not in response.headers
         assert 'Origin' in response.headers['vary']
-    for path in ['/admin', '/api/admin/orders', '/api/admin/settings', '/api/admin/upload']:
+    for path in ['/admin','/api/admin/boutique', '/api/admin/orders', '/api/admin/settings', '/api/admin/upload']:
         assert 'access-control-allow-origin' not in live.options(path, headers=request).headers
     for url in ['https://burando-mini-test.pages.dev', 'https://build.burando-japan.pages.dev',
                 'https://burando-japan.pages.dev.invalid', 'null']:

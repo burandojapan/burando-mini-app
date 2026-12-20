@@ -7,6 +7,7 @@ from urllib.parse import urlparse
 import httpx
 from fastapi import HTTPException, Header, Request, UploadFile, File
 from pydantic import BaseModel, Field, ConfigDict, model_validator
+from boutique import discounted, install as install_boutique
 from split_payments import make_quote, read_quote, payment_summary
 from v7_security import amount, uzs_amount, token_hash, clean_receipt, MAX_RECEIPT_BYTES
 
@@ -19,6 +20,7 @@ class Checkout(BaseModel):
     comment: str = Field(default="", max_length=500)
     items: list[dict] = Field(min_length=1, max_length=100)
     total: float
+    promo_code: str = Field(default="", pattern=r"^(?:[A-Z0-9_-]{4,32})?$")
     quote_token: str = Field(default="", max_length=4000)
     total_uzs: float | None = Field(default=None, ge=0)
     language: str = Field(default="uz", pattern="^(uz|ru)$")
@@ -139,6 +141,7 @@ def install(app, ns):
             raise HTTPException(404, "Order not found")
         return rows[0]
 
+    install_boutique(app, ns, db)
     from shop_insights import install as install_shop_insights
     install_shop_insights(app, ns, db, authorized, throttle)
 
@@ -244,6 +247,7 @@ def install(app, ns):
         return items, total
 
     class QuoteCart(BaseModel):
+        promo_code: str = Field(default="", pattern=r"^(?:[A-Z0-9_-]{4,32})?$")
         items: list[dict] = Field(min_length=1, max_length=100)
         total: float
 
@@ -253,7 +257,10 @@ def install(app, ns):
         items, total = await cart_snapshot(payload.items)
         if amount(payload.total) != total:
             raise HTTPException(409, "Total changed; refresh cart")
-        return await make_quote(ns.ADMIN_KEY, items, total)
+        net = await discounted(db, items, total, payload.promo_code)
+        if not payload.promo_code:
+            return await make_quote(ns.ADMIN_KEY, items, total)
+        return await make_quote(ns.ADMIN_KEY, items, net, promo=payload.promo_code, subtotal=total)
 
     @app.post("/api/order")
     async def checkout(order: Checkout, request: Request):
@@ -273,6 +280,8 @@ def install(app, ns):
         payload.pop("init_data")
         payload.pop("telegram_link_token")
         payload.pop("quote_token")
+        if not order.promo_code:
+            payload.pop("promo_code")
         fingerprint = hashlib.sha256(
             json.dumps(
                 {"checkout": payload, "telegram_id": user.get("id")}, sort_keys=True
@@ -288,7 +297,11 @@ def install(app, ns):
         items, total = await cart_snapshot(order.items)
         if amount(order.total) != total:
             raise HTTPException(409, "Total changed; refresh cart")
+        gross = total
+        total = await discounted(db, items, total, order.promo_code)
         fx = read_quote(ns.ADMIN_KEY, order.quote_token, items, total)
+        if fx.get("promo_code","") != order.promo_code or amount(fx.get("subtotal_usd",gross)) != gross:
+            raise HTTPException(409, "Hisobni yangilang / Обновите расчёт")
         saved = await db(
             "POST",
             "rpc/burando_create_order",

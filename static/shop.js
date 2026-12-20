@@ -45,6 +45,7 @@ window.BurandoShop = (()=>{
       const n=productLabel(p);
       if(!p.brand && /^Onitsuka Tiger\b/i.test(p.title_uz))p.brand='Onitsuka Tiger';
       if(!p.brand&&p.category==='oncloud')p.brand='On';
+      if(!p.brand)p.brand=['Nike','adidas','CANMAKE'].find(x=>p.title_uz?.toLowerCase().startsWith(x.toLowerCase()+' '))||'';
       p.searchExtras=[...(n||[]),...(p.colors_uz||[]).flatMap(c=>[c,...(Object.hasOwn(names,c)?names[c]:[])])].join(' ');
       // Keep only product-sized pictures in the gallery, never swatch chips.
       const seen=new Set();
@@ -124,6 +125,7 @@ window.BurandoShop = (()=>{
     if(n)d.append(link(`https://www.uniqlo.com/jp/ja/products/E${n[3]}-000/00`,tr('UNIQLO’da modelni ko‘rish ↗','Модель на сайте UNIQLO ↗')));
     d.append(help(p,tr('Tanlashda yordam ↗','Помощь с выбором ↗')));
     root.append(d,el('p','size-rule',sizeRule()));
+    window.Boutique?.fit(root,p);
     $('#sizeLabel').textContent=T[lang].size+(p.category==='oncloud'?' · JP (cm)':p.id==='BD-000001'?' · EU':'');
   }
   function reviewSection(root,rows,home=false){
@@ -145,6 +147,7 @@ window.BurandoShop = (()=>{
   function detail(){
     const p=detailProduct;if(!p)return;
     terms();guide();selection();
+    window.Boutique?.media();
     // A phone may show only the options when the main photo changes above the fold.
     for(const btn of document.querySelectorAll('#colorOptions [data-detail-color]')){
       const c=colors(p)[Number(btn.dataset.detailColor)],src=p.color_images?.[c];
@@ -216,6 +219,7 @@ window.BurandoShop = (()=>{
       el('p','',shipping()+' '+tr('50% avval, qolgan 50% O‘zbekistonga kelganda. Holatini «Buyurtmalar» bo‘limidan kuzating.','50% сразу, остальные 50% по прибытии в Узбекистан. Статус доступен в разделе «Заказы».')),
       el('p','',sizeRule()));
     benefits.append(summary);
+    window.Boutique?.home();
     $('#checkoutTerms').textContent=shipping();
     const row=$('#collections');row.replaceChildren();row.hidden=false;
     const seen=new Set();
@@ -264,6 +268,7 @@ window.BurandoShop = (()=>{
   function start(){
     if(ready)return;ready=true;
     home();event('visit');
+    window.Boutique?.start();
     for(const id of ['#detailQtyPlus','#detailQtyMinus'])$(id).addEventListener('click',terms);
     const getRate=async()=>{
       try{
@@ -278,6 +283,7 @@ window.BurandoShop = (()=>{
     document.addEventListener('visibilitychange',()=>{if(!document.hidden && (!rate||rate.date!==new Date(Date.now()+5*3600000).toISOString().slice(0,10)))getRate();});
     V7.request('/api/reviews').then(rows=>{
       if(!Array.isArray(rows)||!rows.length)return;feedbackRows=rows;
+      window.Boutique?.reviews(rows);
       reviewSection($('#shopReviews'),rows,true);
       if(detailProduct)reviewSection($('#productReviews'),rows.filter(x=>x.sku===detailProduct.id));
     }).catch(()=>{});
