@@ -28,17 +28,30 @@ window.BurandoShop = (()=>{
     fetch('/api/shop/event',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({source,kind,sku}),
       keepalive:true,signal:AbortSignal.timeout(90000)}).catch(()=>{});
   };
-  function help(p,label,photo=false) {
-    const dst=new URL('https://t.me/burando_admin');
-    if(!p){
-      dst.searchParams.set('text',tr('Assalomu alaykum! Shu modelning narxi va mavjudligini bilmoqchiman.','Здравствуйте! Хочу уточнить цену и наличие этой модели.'));
-      const a=link(dst.href,label);a.onclick=()=>event('help');return a;
+  function inquiryUrl(p,photo=false) {
+    // Build a public link from the SKU only. The launch URL can contain private Telegram data.
+    const shop='https://burando-japan.pages.dev/';
+    const lines=[tr('Assalomu alaykum!','Здравствуйте!')];
+    if(p){
+      lines.push(photo
+        ? tr('Shu rangdagi mahsulotning suratini yubora olasizmi?','Пришлите, пожалуйста, фото модели в этом цвете.')
+        : tr('Shu modelning o‘lchami va mavjudligini tekshirib bera olasizmi?','Поможете уточнить размер и наличие этой модели?'));
+      lines.push('',title(p)+' · '+p.id);
+      if(p===detailProduct){
+        const chosen=colors(p)[detailColorIndex];
+        if(chosen)lines.push(tr('Rang','Цвет')+' · '+color(chosen));
+        if(detailSize)lines.push(tr('O‘lcham','Размер')+' · '+detailSize+(p.category==='oncloud'?' JP':''));
+      }
+      lines.push(shop+'?product='+encodeURIComponent(p.id));
+    }else{
+      lines.push(tr('Mahsulotning narxi va mavjudligini bilmoqchiman.','Хочу уточнить цену и наличие товара.'),shop);
     }
-    const chosen=p===detailProduct? [detailSize,color(colors(p)[detailColorIndex])].filter(Boolean):[];
-    dst.searchParams.set('text',tr('Assalomu alaykum! ','Здравствуйте! ')+[p?.id,p?.title_uz,...chosen].filter(Boolean).join(' · ')+
-      (photo?tr(' — shu rangdagi mahsulotning suratini yubora olasizmi?',' — пришлите, пожалуйста, фото модели в этом цвете.'):
-        tr(' — o‘lchami va mavjudligini tekshirib bera olasizmi?',' — поможете уточнить размер и наличие?')));
-    const a=link(dst.href,label);a.onclick=()=>event('help');return a;
+    // Telegram on iOS can display form-encoded spaces as literal plus signs.
+    return 'https://t.me/burando_admin?text='+encodeURIComponent(lines.join('\n'));
+  }
+  function help(p,label,photo=false) {
+    const a=link(inquiryUrl(p,photo),label);
+    a.onclick=()=>event('help');return a;
   }
   function prepare(list){
     for(const p of list){
@@ -105,6 +118,8 @@ window.BurandoShop = (()=>{
     const different=c&&p.color_images?.[c]&&p.images[detailImageIndex]!==p.color_images[c];
     $('#detailBadge').textContent=!warning.hidden?tr('Namuna','Образец'):different?tr('Tanlov · ','Выбрано · ')+color(c):'🇯🇵 '+badge(p);
     $('#productSupport').replaceChildren(help(p,tr('O‘lcham va mavjudligini so‘rash ↗','Уточнить размер и наличие ↗')));
+    const guideHelp=$('#sizeGuideHelp');
+    if(guideHelp)guideHelp.href=inquiryUrl(p);
   }
   function check(){
     const p=detailProduct;
@@ -123,7 +138,9 @@ window.BurandoShop = (()=>{
        p.category==='accessories'?tr('Paypoq uchun oyoq uzunligini santimetrda o‘lchab, mos oraliqni tanlang.','Для носков измерьте длину стопы в сантиметрах и выберите подходящий диапазон.'):
        tr('O‘zingizga mos kiyimni tekis yoying. Ustki kiyim uchun ko‘krak kengligi va uzunligini, shim uchun bel va ichki pocha uzunligini o‘lchang. Model o‘lchamlari bilan solishtiring.','Разложите подходящую вещь. Для верха измерьте ширину по груди и длину, для брюк — пояс и внутренний шов. Сравните с мерками модели.')));
     if(n)d.append(link(`https://www.uniqlo.com/jp/ja/products/E${n[3]}-000/00`,tr('UNIQLO’da modelni ko‘rish ↗','Модель на сайте UNIQLO ↗')));
-    d.append(help(p,tr('Tanlashda yordam ↗','Помощь с выбором ↗')));
+    const guideHelp=help(p,tr('Tanlashda yordam ↗','Помощь с выбором ↗'));
+    guideHelp.id='sizeGuideHelp';
+    d.append(guideHelp);
     root.append(d,el('p','size-rule',sizeRule()));
     window.Boutique?.fit(root,p);
     $('#sizeLabel').textContent=T[lang].size+(p.category==='oncloud'?' · JP (cm)':p.id==='BD-000001'?' · EU':'');
