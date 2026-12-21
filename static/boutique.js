@@ -20,7 +20,12 @@
   const product=id=>products.find(p=>p.id===id);
   const catalog=()=>window.JapanCatalog.filter(p=>!products.some(v=>S.norm(v.title_uz)===S.norm(p.brand+' '+p.name)));
   let config={},feedback=[],state='loading',panel=null,ctx={},history=[];
-  const names=()=>({collection:T('Yaponiya katalogi','Каталог Японии'),seller:T('AI sotuvchi','AI-помощник'),offers:T('Aksiyalar','Акции'),trust:T('BURANDO haqida','О BURANDO'),fit:T('Razmer tanlash','Подбор размера')});
+  const names=()=>({
+    delivery:T('Yaponiyadan yetkazish','Доставка из Японии'),
+    payment:T('Ikki bosqichda to‘lash','Оплата в два этапа'),
+    winter:T('UNIQLO qishki kolleksiyasi','Зимняя коллекция UNIQLO'),
+    gifts:T('Yangi yil sovg‘alari','Подарки к Новому году'),
+    collection:T('Yaponiya katalogi','Каталог Японии'),seller:T('AI sotuvchi','AI-помощник'),offers:T('Aksiyalar','Акции'),trust:T('BURANDO haqida','О BURANDO'),fit:T('Razmer tanlash','Подбор размера')});
   function home(){
     const bar=$('#boutiqueBar');bar.hidden=false;
     bar.setAttribute('aria-label',T('Xaridor uchun','Для покупателей'));
@@ -54,7 +59,7 @@
     d.onclose=()=>{d.remove();if(panel===d)panel=null;};
     d.addEventListener('keydown',e=>{if(e.key==='Escape')e.stopPropagation();});
     d.addEventListener('click',e=>{if(e.target===d){const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientY<r.top||e.clientX>r.right||e.clientY>r.bottom)d.close();}});
-    ({collection,seller,offers,trust,fit:fitPage})[key](body,filter);
+    ({collection,seller,offers,trust,fit:fitPage,delivery:shippingPanel,payment:paymentPanel,winter:seasonal,gifts:seasonal})[key](body,filter);
     d.showModal();
   }
   function showProduct(p){panel?.close();openProduct(p.id);}
@@ -107,11 +112,39 @@
     search.oninput=()=>{count=8;render();};
     body.append(search,brands,summary,list);render();
   }
+  function shippingPanel(body){
+    body.append(el('h3',T('Taxminan 7–10 kun','Примерно 7–10 дней')),
+      el('p',delivery()),el('h3',T('Buyurtmani kuzatish','Как отследить заказ')),
+      el('p',T('Holatini «Buyurtmalar» bo‘limida ko‘ring.','Статус доступен в разделе «Заказы».')),
+      el('p',caution(),'b-caption'),
+      button(names().payment,()=>open('payment')));
+  }
+  function paymentPanel(body){
+    body.append(el('h3',T('1. Buyurtma berganda 50%','1. При заказе — 50%')),
+      el('p',T('Summani so‘mda ko‘rasiz. To‘lovni amalga oshirib, «Buyurtmalar» bo‘limiga chekni yuklang. Admin pul tushganini tekshiradi.','Вы увидите сумму в сумах. Оплатите её и прикрепите чек в разделе «Заказы». Администратор проверит поступление денег.')),
+      el('h3',T('2. O‘zbekistonga kelganda 50%','2. По прибытии в Узбекистан — 50%')),
+      el('p',T('Mahsulot yetib kelgach, qolgan yarmini to‘laysiz.','Когда товар прибудет в Узбекистан, оплатите оставшуюся половину.')),
+      el('p',delivery(),'b-caption'));
+    if(Object.keys(cart).length)body.append(button(T('Savatni ochish','Открыть корзину'),()=>{panel.close();openCart();}));
+  }
+  function seasonal(body,items){
+    const list=el('div'),more=button(T('Yana ko‘rsatish','Показать ещё'),next,'b-action b-more');
+    let count=0;
+    function next(){
+      const page=items.slice(count,count+12);
+      for(const p of page)list.append(productCard(p,p.is_sale?p.original_price:null));
+      count+=page.length;more.hidden=count>=items.length;
+    }
+    body.append(el('p',delivery(),'b-caption'),list,more);next();
+  }
   function promotions(){return products.filter(p=>p.is_sale&&+p.original_price>+p.price&&+p.price>0);}
-  function offers(body){
-    const active=promotions(),wk=Math.floor((Date.now()+5*3600000+3*86400000)/604800000);
+  function weeklyPick(){
+    const wk=Math.floor((Date.now()+5*3600000+3*86400000)/604800000);
     const pool=products.filter(p=>['oncloud','shoes'].includes(p.category)).sort((a,b)=>a.id.localeCompare(b.id));
-    const chosen=product(config.weekly)||pool[wk%pool.length]||products[0];
+    return product(config.weekly)||pool[wk%pool.length]||products[0];
+  }
+  function offers(body){
+    const active=promotions(),chosen=weeklyPick();
     body.append(el('h3',T('Hafta tanlovi','Выбор недели')));
     if(chosen)body.append(productCard(chosen,chosen.is_sale?chosen.original_price:null));
     body.append(el('h3',T('Amaldagi chegirmalar','Действующие скидки')));
@@ -309,6 +342,7 @@
       state='ready';if(detailProduct)media();
     }catch{state='error';}
     updateOpen();
+    window.StorefrontBanners?.refresh();
   }
   function showSearch(){
     const root=$('#japanResults'),s=$('#search')?.value?.trim()||'';
@@ -318,7 +352,7 @@
     root.hidden=false;root.append(button(T('Yaponiya katalogida ko‘rish','В каталоге Японии')+' · '+matches.length+' →',()=>open('collection',s),'b-link'));
   }
   document.querySelector('#search')?.addEventListener('input',showSearch);
-  window.Boutique={home,start,fit,media,stop,reviews(rows){feedback=rows;updateOpen();}};
+  window.Boutique={home,start,fit,media,stop,open,weeklyPick,promotions,reviews(rows){feedback=rows;updateOpen();}};
   document.addEventListener('DOMContentLoaded',()=>{
     const destination=new URLSearchParams(location.search).get('shop');
     if(!['collection','seller','offers','trust','fit'].includes(destination))return;

@@ -238,6 +238,7 @@ window.BurandoShop = (()=>{
       el('p','',sizeRule()));
     benefits.append(summary);
     window.Boutique?.home();
+    window.StorefrontBanners?.refresh();
     $('#checkoutTerms').textContent=shipping();
     const row=$('#collections');row.replaceChildren();row.hidden=!!window.Boutique;
     const seen=new Set();

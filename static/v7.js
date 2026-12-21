@@ -340,6 +340,11 @@ const V7 = {
   },
   renderBanner() {
     const root = document.querySelector("#v7Banner");
+    if (window.StorefrontBanners) {
+      root.hidden = true;
+      window.StorefrontBanners.admin(this.banners);
+      return;
+    }
     if (!this.banners.length) {
       root.hidden = true;
       return;
@@ -477,7 +482,7 @@ const V7 = {
     }
     document.querySelector('.topbar').classList.toggle('has-social', !!document.querySelector('#v7TopContacts').children.length);
     this.renderBanner();
-    setInterval(() => {
+    if (!window.StorefrontBanners) setInterval(() => {
       if (
         !this.bannerPaused &&
         !document.hidden &&

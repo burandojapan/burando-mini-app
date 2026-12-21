@@ -10,7 +10,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 ROOT = Path(__file__).resolve().parent
 STATIC = ROOT.parent / "static"
 ASSETS = (
-    "brand-nav.css", "brands/adidas.svg", "brands/on.svg", "brands/nike.svg",
+    "showcase.css", "showcase.js", "brand-nav.css", "brands/adidas.svg", "brands/on.svg", "brands/nike.svg",
     "brands/tiger.svg", "brands/uniqlo.svg",
     "boutique.css", "boutique.js", "stylist.js", "japan.js",
     "shop.css", "model-names.js", "shop.js", "app.js", "v7.js", "marketplace.js", "storefront-ui.js", "catalog-tools.js",
@@ -41,10 +41,13 @@ def make_assets():
               "shop.css": (ROOT / "shop.css").read_text(encoding="utf-8")}
     for name in ASSETS:
         assets["static/" + name] = (STATIC / name).read_text(encoding="utf-8")
+    assets["static/winter-gift.webp"] = (STATIC / "winter-gift.webp").read_bytes()
     for link in re.findall(r'(?:href|src)="/([^"?]+)', html):
         if link not in assets:
             raise ValueError("Missing file: " + link)
     for path, contents in assets.items():
+        if isinstance(contents, bytes):
+            continue
         if any(s in contents for s in ("sb_secret_", "sb_publishable_", "kfvzzxnkrdzwnnfsvxta",
                                        "burando-mini-test", "renderless-test", "SUPABASE_SERVICE_ROLE_KEY")):
             raise ValueError("Unwanted data in " + path)
