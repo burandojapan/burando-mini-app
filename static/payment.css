@@ -1,0 +1,66 @@
+/* The close control stays reachable while only the contents scroll. */
+#paymentModal .v7-payment{padding:0;overflow:hidden;max-height:94vh;max-height:94dvh;color:#142638;background:#fff}
+#paymentBody{overflow:auto;max-height:94vh;max-height:94dvh;padding:20px 18px calc(22px + env(safe-area-inset-bottom,0px));overscroll-behavior:contain;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#paymentModal #closePayment{width:44px;height:44px;padding:0;top:13px;right:14px;border-radius:50%;background:#f1f5f8;color:#182d42;font-size:18px}
+#paymentModal .payment-heading{position:sticky;z-index:4;top:-20px;margin:-20px -18px 0;padding:18px 64px 14px 18px;background:#fff}
+#paymentModal .payment-heading h2{font-size:clamp(20px,5.75vw,25px);margin:4px 0 0;letter-spacing:-.65px}
+#paymentModal .payment-heading small{color:#5a7188;font-size:11px;font-weight:550}
+#paymentModal svg{width:21px;height:21px;flex:none;vertical-align:middle}
+#paymentModal button{touch-action:manipulation;min-height:44px}
+#paymentModal button:focus-visible,#paymentModal summary:focus-visible{outline:3px solid #488dee;outline-offset:2px}
+#paymentModal .payment-steps{display:flex;gap:6px;margin:0 0 15px}
+#paymentModal .payment-steps li{flex:0 0 auto;display:flex;align-items:center;gap:5px;font-size:12px;color:#617387;font-weight:550}
+#paymentModal .payment-steps li:not(:last-child){flex:1}
+#paymentModal .payment-steps li:not(:last-child):after{content:"";flex:1;min-width:5px;height:2px;background:#e6edf1}
+#paymentModal .payment-steps .done:after{background:#addbc9}
+#paymentModal .payment-steps .done b{background:#d9f5ea;color:#087657}
+#paymentModal .payment-steps .done svg{width:16px;height:16px;stroke-width:3}
+#paymentModal .payment-steps [aria-current]{color:#12283c}
+#paymentModal .payment-steps [aria-current] b{background:#14293c;color:white}
+#paymentModal .pay-focus{padding:16px;background:#142b40;color:white;border-radius:19px;border:0;margin:0;line-height:1.4}
+#paymentModal .pay-top,.pay-later,.pay-now{display:flex;align-items:center;justify-content:space-between;gap:9px}
+#paymentModal .pay-focus h3{color:#dfebf5;font-weight:550;font-size:14px;margin:0;line-height:1.3}
+#paymentModal .pay-focus .v7-status{background:#ffffff17;color:white;border-radius:50%;width:32px;height:32px;display:grid;place-content:center;padding:0;flex:none}
+#paymentModal [data-mode=review] .v7-status{background:#ffe7ae;color:#684815}
+#paymentModal [data-mode=ok] .v7-status{background:#a9f1d5;color:#055941}
+#paymentModal [data-mode=fix] .v7-status{background:#ffe4dd;color:#972b21}
+#paymentModal .pay-now{justify-content:flex-start}
+#paymentModal .pay-now>strong{font-size:clamp(23px,7vw,32px);letter-spacing:-.7px;color:white;line-height:1.2;margin:5px 0;font-weight:700}
+#paymentModal #copyDue{padding:0;width:44px;flex:none;border:1px solid #ffffff45;background:#ffffff0c;color:white}
+#paymentModal .payment-guidance{margin:6px 0 0;color:#edf4f9;font-size:14px;line-height:1.45}
+#paymentModal .pay-later{border-top:1px solid #ffffff35;margin-top:14px;padding-top:12px;font-size:13px;flex-wrap:wrap;color:#dae8f4}
+#paymentModal .pay-later b{color:white;font-size:14px}
+#paymentModal #firstReceipt button{width:100%;background:#ffffff12;color:white;border:1px solid #ffffff45;margin:12px 0 0}
+#paymentModal #firstReceipt img{margin-top:10px}
+#paymentModal .payment-total,#paymentModal .payment-access,#paymentModal .payment-bank{padding:0;background:white;margin:3px 0;border:0;border-bottom:1px solid #dce5eb;border-radius:0}
+#paymentModal summary{display:flex;align-items:center;gap:10px;min-height:48px;padding:10px 0;cursor:pointer;list-style:none;line-height:1.35;font-size:14px;font-weight:600}
+#paymentModal summary:after{content:"";width:7px;height:7px;border:solid #63798b;border-width:0 1.8px 1.8px 0;transform:rotate(45deg);margin:0 6px 3px auto;flex:none}
+#paymentModal details[open]>summary:after{transform:rotate(225deg);margin-bottom:-3px}
+#paymentModal summary::-webkit-details-marker{display:none}
+#paymentModal .payment-total>summary:after{margin-left:0}
+#paymentModal .payment-total .v7-amount{margin:0 0 0 auto;font-size:16px;letter-spacing:0;line-height:1.25}
+#paymentModal .v7-amount small{color:inherit;font-size:13px}
+#paymentModal .pay-breakdown{font-size:13px;line-height:1.5;margin:0 0 12px}
+#paymentModal .pay-breakdown>div{display:flex;justify-content:space-between;gap:12px;padding:6px 0;flex-wrap:wrap}
+#paymentModal .pay-breakdown small{display:block;color:#597182;font-size:12px}
+#paymentModal .pay-breakdown .payment-uzs{margin:0;font-size:14px}
+#paymentModal .v7-details{margin:0 0 10px;font-size:15px;user-select:text}
+#paymentModal #copyPayment,#paymentModal #copyOrderAccess,#paymentModal #replaceReceipt{margin:0 0 12px;width:100%;background:white;color:#173247;border:1px solid #c9d6e0}
+#paymentModal #replaceReceipt{font-size:13px;padding:6px;color:#335870;border:0;text-decoration:underline;text-underline-offset:4px}
+#paymentModal .payment-receipt-section{margin-top:14px}
+#paymentModal .payment-receipt-section h3{font-size:16px}
+#paymentModal .v7-upload label{flex-direction:row;min-height:58px;border-style:solid;border-color:#c7d6e0;padding:8px;gap:8px;background:#f4f8fb}
+#paymentModal .v7-upload{grid-template-columns:repeat(2,minmax(0,1fr))}
+#paymentModal .payment-file-help,#paymentModal #payUpdate{text-align:center;margin:7px 0;color:#596f81;font-size:12px}
+#paymentModal #payUpdate:empty,#paymentModal #receiptFeedback:empty{display:none}
+#paymentModal #refreshPayment,#paymentModal #sendReceipt,#paymentModal #savedReceipt>button{width:100%;margin:0;background:#152d43;border:0;color:white;min-height:48px;font-size:14px;display:flex;align-items:center;justify-content:center;gap:7px}
+#paymentModal #savedReceipt>button{margin-bottom:3px}
+#paymentModal #refreshPayment{color:#243d52;background:#edf3f7;margin-top:6px}
+#paymentModal #savedReceipt img{margin-top:10px}
+#paymentModal .payment-access{border:0;margin-top:10px}
+#paymentModal .payment-access summary{color:#506779;font-weight:500;font-size:13px}
+#paymentModal .receipt-preview-actions button{padding:9px}
+#paymentModal #receiptPreview{margin-bottom:12px;scroll-margin-top:105px}
+#paymentModal [hidden]{display:none!important}
+@media(max-width:350px){#paymentModal .payment-steps li{font-size:11px;gap:3px}#paymentModal .payment-steps b{width:21px;height:21px}#paymentModal .pay-focus{padding:13px}#paymentModal .v7-upload label>b{font-size:13px}}
+@media(min-width:720px){#paymentModal{align-items:center}#paymentModal .v7-payment{border-radius:24px}}

@@ -1,0 +1,104 @@
+/* BURANDO desk */
+:root { --ink:#13273b;--surface:#f3f6f8;--line:#dce5eb;--muted:#52687a;--green:#087559 }
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
+body [hidden]{display:none!important}
+.top {background:var(--ink);padding:12px max(18px,calc((100% - 1030px)/2));min-height:72px;border-bottom:0;gap:12px;flex-wrap:nowrap}
+.top .brand{font-size:19px;display:flex;align-items:center;letter-spacing:.145em;gap:9px}
+.top .brand:before{content:"";display:block;width:20px;height:20px;background:#ee2339;border-radius:50%}
+.top .sub{padding-left:29px;font-size:10px;color:#d5e4ee;opacity:1}
+.top .session-label{display:none}
+.top #logoutBtn,.top #deskBell{color:#fff;min-height:44px;font-size:13px;border:1px solid #ffffff25;border-radius:14px;background:#ffffff0c}
+.top #deskBell{margin-left:auto;position:relative;flex:none;width:44px;padding:0;display:grid;place-items:center}
+#deskBell svg,.desk-inbox svg,.desk-bar svg{width:22px;height:22px;flex:none}
+#deskCount{position:absolute;right:-5px;top:-5px;min-width:21px;padding:0 5px;line-height:19px;border-radius:16px;background:#de1831;color:white;border:1px solid var(--ink);font-size:11px;font-weight:700}
+#loginBox{border-radius:24px;box-shadow:0 12px 40px #17304b0b}
+#loginBox .desk-kicker,#overviewTab .eyebrow{font-size:10px;font-weight:750;letter-spacing:.15em;color:#a41f33;margin:0 0 8px}
+#loginBox h2{font-size:25px;letter-spacing:-.65px}
+#loginBox #loginBtn{margin-top:6px;min-height:50px;font-size:16px}
+#loginBox .key-toggle{min-height:44px}
+#adminApp #overviewTab>.sectionHead{margin:0}
+#overviewTab .sectionHead h1{font-size:clamp(24px,5.7vw,30px);line-height:1.12}
+.desk-bar,.desk-tools,.desk-inbox header{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.desk-bar{margin:8px 0;font-size:13px}
+#deskConnection{display:flex;align-items:center;gap:8px;color:#835214}
+#deskConnection:before,.desk-event.unread:after{content:"";width:8px;height:8px;background:currentColor;border-radius:50%;flex:none}
+#deskConnection.online{color:var(--green)}
+.desk-tools button,.desk-bar button{display:inline-flex;align-items:center;justify-content:center;padding:10px 12px;font-size:13px;gap:6px;background:#fff;border:1px solid var(--line);color:var(--ink)}
+.desk-tools button[aria-pressed=true],.desk-bar button[aria-pressed=true]{background:#e1f4ec;color:#07634e;border-color:#c6e7d9}
+.desk-tools svg,.desk-bar svg{width:18px;height:18px}
+#adminMetrics{margin:10px 0 14px;gap:10px}
+#adminMetrics .metric{display:flex;flex-direction:column;justify-content:space-between;min-width:0;padding:16px}
+#adminMetrics .metric span{font-size:13px;font-weight:550}
+#adminMetrics .metric strong{font-weight:680;margin-top:6px;line-height:1.2;letter-spacing:-.04em}
+#adminMetrics .metric:nth-child(2){background:#18334c;color:white;border-color:#18334c}
+#adminMetrics .metric:nth-child(2) span{color:#f4d892}
+#adminMetrics .metric:last-child strong{font-size:clamp(17px,2.2vw,25px)}
+#overviewTab>.overview-grid{gap:14px}
+#overviewTab .card{padding:18px;margin-bottom:14px}
+#overviewTab h2{font-size:18px;letter-spacing:-.025em;line-height:1.3;margin:0 0 10px}
+#overviewTab .task-link{font-size:14px;padding:12px 0;line-height:1.5;color:#213f55;overflow-wrap:anywhere}
+#overviewTab .task-link:last-child{border-bottom:none}
+#adminUpdated{margin:0 0 15px;font-size:12px}
+#deskAi {display:grid;grid-template-columns: minmax(190px,.8fr) 2fr;align-items:center;gap:10px 18px;background:white;border:1px solid #d1dfe8}
+#deskAi h2{display:flex;align-items:center;gap:9px;margin:0}
+#deskAi h2 svg{width:24px;height:24px;fill:#163c54;stroke:#163c54;stroke-width:1.6;stroke-linecap:round}
+#deskAi form{display:flex;border-radius:14px;background:#f1f5f8;padding:4px;align-items:center;gap:4px;margin:0;min-width:0}
+#deskQuestion{margin:0;padding:9px;border:0;background:transparent;font-size:16px;min-width:0}
+#deskAsk{width:44px;height:44px;flex:none;padding:0;font-size:24px;background:var(--ink);color:#fff}
+.desk-samples,#deskAnswer{grid-column:1/-1}
+.desk-samples{display:flex;flex-wrap:wrap;gap:7px}
+.desk-samples button,#deskAnswer button{padding:8px 12px;font-size:13px;color:#184660;background:white;border:1px solid #d6e2e9;font-weight:600}
+#deskAnswer{padding:14px;border-radius:14px;background:#ecf4f7;color:#14394d;line-height:1.55;overflow-wrap:anywhere}
+#deskAnswer p{white-space:pre-line;margin:0}
+#deskAnswer button{margin:9px 6px 0 0}
+.desk-fold{margin-bottom:10px;border:1px solid var(--line);background:white;border-radius:16px;min-width:0}
+.desk-fold>summary{display:flex;justify-content:space-between;align-items:center;min-height:56px;font-size:16px;padding:14px 18px;list-style:none;font-weight:650}
+.desk-fold>summary::-webkit-details-marker{display:none}
+.desk-fold>summary:after{content:"+";font-size:22px;line-height:1;font-weight:450}
+.desk-fold[open]>summary:after{content:"−"}
+#overviewTab .desk-fold>.card{margin:0;box-shadow:none;border-width:1px 0 0;border-radius:0 0 16px 16px}
+.desk-fold [data-feedback]{border-top:1px solid var(--line);padding:14px 0;overflow-wrap:anywhere}
+#reviewQueue button{margin:3px}
+.desk-split{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0;font-variant-numeric:tabular-nums}
+.desk-split>div{background:#f3f6f8;padding:12px;border-radius:12px;color:#526779;overflow-wrap:anywhere}
+.desk-split>.current{color:#114d77;background:#e5f2fe}
+.desk-split>.settled{color:#11654d;background:#e1f5ed}
+.desk-split span{display:block;font-size:12px;margin-bottom:6px}
+.desk-split b{font-size:15px}
+.desk-inbox{width:min(490px,96vw);max-width:96vw;max-height:88dvh;padding:0 18px calc(18px + env(safe-area-inset-bottom));border-radius:22px;color:var(--ink);overscroll-behavior:contain}
+.desk-inbox header{position:sticky;top:0;background:#fff;padding:14px 0;z-index:2}
+.desk-inbox h2{margin:0;font-size:22px}
+#deskClose{font-size:24px;padding:0;min-width:44px;color:var(--ink);background:#f0f3f5}
+.desk-note,#deskSoundNote{color:var(--muted);font-size:13px;line-height:1.5}
+#deskSoundNote:not(:empty){padding:10px 0;color:var(--green)}
+.desk-tools b{font-size:13px}
+#deskMark{font-size:12px;padding:7px 8px;color:#17648a;border:0}
+.desk-event{width:100%;background:white;border-radius:0;border-top:1px solid var(--line);padding:13px 2px;text-align:left;display:flex;align-items:center;gap:12px;color:var(--ink);overflow-wrap:anywhere}
+.desk-event strong{display:block;font-size:14px;line-height:1.4}
+.desk-event small{display:block;font-size:12px;font-weight:450;line-height:1.5;color:var(--muted);margin-top:4px}
+.desk-event.unread:after{margin-left:auto;background:#e31b37}
+.desk-event-icon{flex:none;background:#eff3f6;color:#546c81;display:grid;place-items:center;width:40px;height:40px;border-radius:13px}
+.unread .desk-event-icon{background:#e0f3eb;color:#097258}
+.desk-alert{position:fixed;left:50%;top:calc(78px + env(safe-area-inset-top));transform:translateX(-50%);z-index:40;width:min(440px,94vw);display:grid;grid-template-columns:1fr auto;gap:3px 12px;align-items:center;text-align:left;background:#103c39;color:white;border-radius:17px;box-shadow:0 10px 30px #13263730;padding:14px 18px}
+.desk-alert span{color:#d4f2e8;font-size:12px;font-weight:500}
+.desk-alert b{grid-column:2;grid-row:1/3;font-size:21px}
+@media(max-width:700px){
+  .top{padding:10px 14px;gap:9px}
+  .top .brand{font-size:17px;letter-spacing:.11em}
+  .top #logoutBtn{margin-left:0;padding:9px}
+  #adminMetrics .metric{padding:13px;min-height:88px}
+  #adminMetrics .metric span{font-size:12px}
+  #deskAi{grid-template-columns:minmax(0,1fr);gap:12px}
+  #overviewTab .card{padding:15px}
+  #overviewTab .overview-grid{gap:0;grid-template-columns:minmax(0,1fr)}
+  .desk-samples{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px}
+  .desk-samples button{font-size:12px;padding:6px 4px}
+  .desk-inbox{padding-inline:13px}
+  .desk-inbox .desk-tools{gap:3px}
+  .desk-tools button,.desk-bar button{padding:8px;font-size:12px}
+  .desk-split>div{padding:10px}
+  .desk-split b{font-size:14px}
+  .tabs .tab span{font-size:clamp(9px,2.6vw,11px);white-space:normal}
+  .admin-filters>*{min-width:0}
+  .admin-filters select,.admin-filters input{min-width:0;max-width:100%}
+}

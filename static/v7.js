@@ -106,12 +106,13 @@ const V7 = {
     this.paymentGeneration = (this.paymentGeneration || 0) + 1;
     this.paymentCleanup?.(); this.paymentCleanup = null;
     document.querySelector('#paymentModal').classList.remove('open');
+    document.querySelector("#paymentBody").replaceChildren();
     this.paymentIsolation?.forEach(([el,was]) => el.inert = was); this.paymentIsolation = null;
     document.body.style.overflow = document.querySelector('.modal.open, .cart-drawer.open') ? 'hidden' : '';
     if (this.paymentReturnFocus?.isConnected && this.paymentReturnFocus.getClientRects().length) this.paymentReturnFocus.focus();
     else document.querySelector('#bottomNav [data-page="orders"]')?.focus();
   },
-  async payment(code) {
+  async payment(code, freshOrder = null) {
     let access = this.access(code);
     if (!access && tg?.initData) {
       const token = Array.from(
@@ -152,9 +153,9 @@ const V7 = {
     const root = document.querySelector("#paymentBody");
     root.removeAttribute('aria-busy');
     root.textContent = this.text("Yuklanmoqda…", "Загрузка…");
-    document.querySelector('#closePayment').focus();
+    document.querySelector('#closePayment').focus({preventScroll:true});
     try {
-      const o = await this.request("/api/orders/" + encodeURIComponent(code), {
+      const o = freshOrder || await this.request("/api/orders/" + encodeURIComponent(code), {
         headers: { "X-Order-Token": access.token },
       });
       if (generation !== this.paymentGeneration) return;
@@ -164,36 +165,83 @@ const V7 = {
           "To‘lov rekvizitlari hali sozlanmagan.",
           "Реквизиты пока не настроены.",
         );
-      const editable = !['cancelled','delivered'].includes(o.order_status) && ['pending','awaiting_payment','receipt_submitted','rejected'].includes(o.payment_status);
-      const paid = ['paid','deposit_paid'].includes(o.payment_status);
-      const current = paid || ['receipt_submitted','under_review'].includes(o.payment_status) ? 3 : o.payment_status === 'rejected' ? 2 : 1;
+      const t = (uz,ru) => this.text(uz,ru);
+      const splitPlan = o.payment_plan === 'split_50', second = splitPlan && o.payment_phase === 'balance';
+      const cancelled = o.order_status === 'cancelled', delivered = o.order_status === 'delivered';
+      const submitted = o.payment_status === 'receipt_submitted', checking = submitted || o.payment_status === 'under_review';
+      const waiting = o.payment_status === 'deposit_paid', paid = o.payment_status === 'paid';
+      const rejected = o.payment_status === 'rejected';
+      const closed = cancelled || delivered;
+      const due = !closed && ['pending','awaiting_payment'].includes(o.payment_status);
+      const editable = !closed && (due || submitted || rejected);
       const total = new Intl.NumberFormat(lang === 'ru' ? 'ru-RU' : 'en-US', {minimumFractionDigits:2, maximumFractionDigits:2}).format(Number(o.total));
-      const guidance = o.order_status === 'cancelled' ? this.text('Buyurtma bekor qilingan. To‘lov yubormang.','Заказ отменён. Не отправляйте оплату.') : o.payment_status === 'deposit_paid' ? this.text('50% oldindan to‘lov tasdiqlandi. Qolgan 50% O‘zbekistonga kelgandan keyin to‘lanadi.','Предоплата 50% подтверждена. Остаток оплачивается после прибытия в Узбекистан.') : paid ? this.text('To‘lovingiz tasdiqlandi. Yetkazib berish holatini Buyurtmalar bo‘limida kuzating.','Оплата подтверждена. Следите за доставкой в разделе заказов.')
-        : o.payment_status === 'under_review' ? this.text('Chekingiz tekshirilmoqda. Natijani shu yerda kuzating.','Ваш чек проверяется. Следите за результатом здесь.')
-        : o.payment_status === 'receipt_submitted' ? this.text('Chek qabul qilindi. To‘lov admin tekshiruvidan keyin tasdiqlanadi.','Чек получен. Оплата подтвердится после проверки администратором.')
-        : o.payment_status === 'rejected' ? this.text('Quyidagi sababni tekshiring va to‘g‘ri chekni qayta yuboring.','Проверьте причину ниже и отправьте верный чек повторно.')
-        : this.text('To‘lovdan keyin chek rasmini yuboring. Pul tushganini admin tekshirib, to‘lovni tasdiqlaydi.','После оплаты отправьте фото чека. Администратор проверит поступление и подтвердит оплату.');
-      root.innerHTML = `
-        <header class="payment-heading"><small>${this.text('BUYURTMA','ЗАКАЗ')} · ${esc(o.order_code)}</small><h2 id="paymentTitle">${this.text('To‘lov va chek','Оплата и чек')}</h2></header>
-        <ol class="payment-steps">${[this.text('To‘lov','Оплата'),this.text('Chek','Чек'),this.text('Tasdiq','Проверка')].map((label,i)=>`<li class="${i+1<=current?'reached':''}" ${i+1===current?'aria-current="step"':''}><b>${paid?'✓':i+1}</b><span>${label}</span></li>`).join('')}</ol>
-        <section class="payment-total"><span>${this.text('Buyurtma summasi','Сумма заказа')}</span><strong class="v7-amount">${esc(total)} <small>USD</small></strong>${o.total_uzs!=null?`<strong class="payment-uzs">${esc(moneyUzs(o.total_uzs))}</strong>`:`<p class="payment-uzs-unset">${this.text('Bu buyurtma uchun so‘m narxi belgilanmagan.','Для этого заказа цена в сумах не была установлена.')}</p>`}<p class="v7-status" data-status="${escAttr(o.payment_status)}">${esc(this.status(o.payment_status))}</p></section>
-        <p class="payment-guidance">${guidance}${o.total_uzs!=null?' '+this.text('To‘lovni rekvizitda ko‘rsatilgan bitta valyutada bajaring.','Оплачивайте в одной валюте, указанной в реквизитах.'):''}</p>
-        <details class="payment-bank" ${current===1?'open':''} ${paid||o.order_status==='cancelled'?'hidden':''}><summary>${this.text('To‘lov ma’lumotlari','Реквизиты для оплаты')}</summary><pre class="v7-details"></pre><button id="copyPayment" type="button">${this.text('Rekvizitlarni nusxalash','Копировать реквизиты')}</button></details>
-        <section class="payment-receipt-section"><h3>${this.text(o.has_receipt?'Yuborilgan chek':'Chekni yuklash',o.has_receipt?'Отправленный чек':'Загрузить чек')}</h3><div id="savedReceipt"></div>
-          <div class="v7-upload" ${editable?'':'hidden'}><label><span aria-hidden="true">▧</span><b>${this.text('Galereya','Галерея')}</b><small>${this.text('Rasm yoki skrinshot','Фото или скриншот')}</small><input id="receiptGallery" aria-label="${this.text('Galereyadan chek tanlash','Выбрать чек из галереи')}" type="file" accept="image/jpeg,image/png,image/webp"></label><label><span aria-hidden="true">◎</span><b>${this.text('Kamera','Камера')}</b><small>${this.text('Chekni suratga olish','Сфотографировать чек')}</small><input id="receiptCamera" aria-label="${this.text('Chekni suratga olish','Сфотографировать чек')}" type="file" accept="image/*" capture="environment"></label></div>
-          <p class="payment-file-help">${editable?this.text('JPEG, PNG, WebP · 5 MB gacha','JPEG, PNG, WebP · до 5 МБ'):this.text('Chek tekshiruvga olingan. Hozir uni almashtirib bo‘lmaydi.','Чек принят на проверку. Заменить его сейчас нельзя.')}</p>
-          <div id="receiptPreview" hidden><img id="receiptPreviewImage" alt="${this.text('Tanlangan chek','Выбранный чек')}"><p id="receiptFileName"></p><div class="receipt-preview-actions"><button id="cancelReceipt" type="button">${this.text('Bekor qilish','Отменить')}</button><button id="sendReceipt" type="button">${this.text('Chekni yuborish','Отправить чек')}</button></div></div>
+      const stage = splitPlan ? (second ? o.balance_uzs : o.deposit_uzs) : o.total_uzs;
+      const amount = value => value == null ? '—' : esc(moneyUzs(value));
+      const amountLabel = cancelled ? t('Buyurtma bekor qilindi','Заказ отменён')
+        : paid ? t('To‘liq to‘landi','Оплачено полностью')
+        : waiting ? t('Oldindan to‘lov tasdiqlandi','Предоплата подтверждена')
+        : checking ? t('Chek tekshiruvda','Чек на проверке')
+        : rejected ? t('Chek rad etildi','Чек отклонён')
+        : due ? (second ? t('Qolgan to‘lov','Остаток к оплате') : splitPlan ? t('Oldindan to‘lov','Предоплата') : t('To‘lov va chek','Оплата и чек'))
+        : t('Buyurtma holati','Статус заказа');
+      const caption = paid || cancelled ? t('Buyurtma jami','Сумма заказа') :
+        splitPlan ? (second ? t('2/2 · Qolgan 50%','2/2 · Остальные 50%') : t('1/2 · Oldindan 50%','1/2 · Предоплата 50%')) : t('To‘lov summasi','Сумма платежа');
+      const guidance = cancelled ? t('Pul o‘tkazmang. To‘lov qilgan bo‘lsangiz, admin bilan bog‘laning.','Не переводите деньги. Если вы уже оплатили заказ, свяжитесь с администратором.')
+        : paid ? t('To‘lov tasdiqlandi. Yetkazish holatini «Buyurtmalar» bo‘limida kuzating.','Оплата подтверждена. Следите за доставкой в разделе «Заказы».')
+        : waiting ? t('Qolgan 50% ni buyurtma O‘zbekistonga yetib kelganda to‘laysiz.','Остальные 50% нужно оплатить после прибытия заказа в Узбекистан.')
+        : checking ? t('Chekni oldik. Admin to‘lovni tekshiradi. Qayta to‘lamang.','Чек получен. Администратор проверит поступление денег. Не платите повторно.')
+        : rejected ? t('Sababini tekshirib, to‘g‘ri chekni yuboring. Pul yechilgan bo‘lsa, qayta to‘lamang.','Проверьте причину и отправьте верный чек. Если деньги списаны, не платите повторно.')
+        : due ? t('Quyidagi rekvizitlarga to‘lov qiling va chek rasmini yuboring.','Переведите деньги по реквизитам ниже и отправьте фото чека.')
+        : t('Holatni «Buyurtmalar» bo‘limida tekshiring.','Проверьте статус в разделе «Заказы».');
+      const current = paid || waiting ? 4 : checking ? 3 : rejected ? 2 : 1;
+      const icon = path => '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+path+'"/></svg>';
+      const check = icon('M5 12l4 4L19 6');
+      const stepLabels = [t('To‘lov','Оплата'), t('Chek','Чек'), t('Tasdiq','Проверка')];
+      const phaseTotal = paid || cancelled ? o.total_uzs : stage;
+      const ok = paid || waiting;
+      const hasCopy = due && stage != null && Number(stage)>0;
+      const title = t('Buyurtma','Заказ');
+      const saved = this.settings["payment_details_" + lang];
+      const sections = `
+        <header class="payment-heading"><small>${title} · ${esc(o.order_code)}</small><h2 id="paymentTitle" aria-live="polite">${amountLabel}</h2></header>
+        <ol class="payment-steps" ${closed && !paid || cancelled?'hidden':''}>${stepLabels.map((label,i)=>`<li class="${i+1<current?'done':''}" ${i+1===current?'aria-current="step"':''}><b>${i+1<current?check:i+1}</b><span>${label}</span></li>`).join('')}</ol>
+        <section class="pay-focus ${splitPlan?'split-quote':''}" data-mode="${cancelled?'closed':ok?'ok':checking?'review':rejected?'fix':'due'}">
+          <div class="pay-top"><h3>${caption}</h3><span class="v7-status" data-status="${escAttr(o.payment_status)}">${cancelled?'×':ok?check:checking?icon('M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M12 7v5l3 2'):rejected?'!':icon('M3 7h18v12H3zM3 11h18M7 15h3')}</span></div>
+          <div class="pay-now"><strong>${phaseTotal!=null?amount(phaseTotal):splitPlan?'—':esc(total)+' USD'}</strong>
+          <button type="button" id="copyDue" ${hasCopy?'':'hidden'} aria-label="${t('Summani nusxalash','Скопировать сумму')}">${icon('M9 9h11v12H9zM5 15H3V3h11v2')}</button></div>
+          <p class="payment-guidance">${guidance}</p>
+          ${splitPlan && !second && !paid && !cancelled?`<div class="pay-later"><span>${t('O‘zbekistonga kelganda','По прибытии в Узбекистан')}</span><b>${amount(o.balance_uzs)}</b></div>`:''}
+          <div id="firstReceipt"></div>
+        </section>
+        <details class="payment-total"><summary><span>${t('Buyurtma jami','Итого за заказ')}</span><strong class="v7-amount">${esc(total)} <small>USD</small></strong></summary>
+          <div class="pay-breakdown">
+          ${(o.items||[]).map(x=>`<div><span>${esc(x.title || x.product_code)} × ${esc(x.qty)}<small>${esc([x.size,x.color].filter(Boolean).join(' · '))}</small></span>${x.line_total!=null?`<b>${esc(money(x.line_total))}</b>`:''}</div>`).join('')}
+          ${o.total_uzs!=null?`<div><span>${t('Jami so‘mda','Всего в сумах')}</span><strong class="payment-uzs">${amount(o.total_uzs)}</strong></div>`:''}
+          ${splitPlan?`<div><span>${t('Oldindan 50%','Предоплата 50%')}</span><b>${o.deposit_paid_at?'✓ ':''}${amount(o.deposit_uzs)}</b></div><div><span>${t('Qolgan 50%','Остаток 50%')}</span><b>${o.balance_paid_at?'✓ ':''}${amount(o.balance_uzs)}</b></div><small>1 USD = ${amount(o.exchange_rate)} · CBU · ${esc(o.exchange_date)}<br>${t('Kurs buyurtma uchun saqlangan.','Курс зафиксирован при заказе.')}</small>`:''}
+          </div>
+        </details>
+        <details class="payment-bank" ${due?'open':''} ${due || (rejected && !closed)?'':'hidden'}><summary>${t('To‘lov rekvizitlari','Реквизиты для оплаты')}</summary><pre class="v7-details"></pre><button id="copyPayment" type="button" ${saved?'':'hidden'}>${t('Rekvizitlarni nusxalash','Скопировать реквизиты')}</button></details>
+        <section class="payment-receipt-section" ${editable||o.has_receipt||o.rejection_reason?'':'hidden'}>
+          <h3 ${editable && !submitted?'':'hidden'}>${t('Chekni yuborish','Отправить чек')}</h3>
+          <div id="savedReceipt"></div>
+          <button id="replaceReceipt" type="button" aria-expanded="false" aria-controls="receiptPick" ${editable && submitted?'':'hidden'}>${t('Boshqa chek yuborish','Заменить чек')}</button>
+          <div id="receiptPick" ${editable&&!submitted?'':'hidden'}>
+            <div class="v7-upload" ${editable?'':'hidden'}>
+              <label>${icon('M3 4h18v16H3zM3 17l5-5 3 3 4-5 6 7M8 8h1')}<b>${t('Galereya','Галерея')}</b><input id="receiptGallery" aria-label="${t('Galereyadan chek tanlash','Выбрать чек из галереи')}" type="file" accept="image/jpeg,image/png,image/webp"></label>
+              <label>${icon('M3 7h5l2-3h4l2 3h5v13H3zM16 13a4 4 0 1 1-8 0 4 4 0 0 1 8 0')}<b>${t('Kamera','Камера')}</b><input id="receiptCamera" aria-label="${t('Chekni suratga olish','Сфотографировать чек')}" type="file" accept="image/*" capture="environment"></label>
+            </div>
+            <p class="payment-file-help">JPG, PNG, WebP · ${t('5 MB gacha','до 5 МБ')}</p>
+          </div>
+          <div id="receiptPreview" hidden><img id="receiptPreviewImage" alt="${t('Tanlangan chek','Выбранный чек')}"><p id="receiptFileName"></p><div class="receipt-preview-actions"><button id="cancelReceipt" type="button">${t('Bekor qilish','Отменить')}</button><button id="sendReceipt" type="button">${t('Chekni yuborish','Отправить чек')}</button></div></div>
           <p id="receiptFeedback" role="status" aria-live="polite"></p>
         </section>
-        <button id="refreshPayment" type="button">↻ ${this.text('Holatni yangilash','Обновить статус')}</button>
-        <details class="payment-access"><summary>${this.text('Buyurtma havolasini saqlash','Сохранить ссылку на заказ')}</summary><p>${this.text('Bu maxfiy havola. Uni olgan odam buyurtmaga kira oladi.','Это секретная ссылка. Её получатель получит доступ к заказу.')}</p><button id="copyOrderAccess" type="button">${this.text('Havolani nusxalash','Копировать ссылку')}</button></details>`;
-      if (o.payment_plan === 'split_50') {
-        const split = document.createElement('section');split.className='split-quote';
-        const waiting = o.payment_status==='deposit_paid';
-        const phaseName=this.text(o.payment_phase==='deposit'?'1/2 · Oldindan to‘lov':'2/2 · O‘zbekistonga kelgandan keyin',o.payment_phase==='deposit'?'1/2 · Предоплата':'2/2 · После прибытия в Узбекистан');
-        split.innerHTML=`<h3>${phaseName}</h3><p>${this.text('Oldindan 50%','Предоплата 50%')}: <b>${esc(moneyUzs(o.deposit_uzs))}</b> ${o.deposit_paid_at?'✓':''}</p><p>${this.text('Qolgan 50%','Остальные 50%')}: <b>${esc(moneyUzs(o.balance_uzs))}</b> ${o.balance_paid_at?'✓':''}</p><p>${this.text(['receipt_submitted','under_review'].includes(o.payment_status)?'Tekshirilayotgan to‘lov':'Hozir to‘lash uchun',['receipt_submitted','under_review'].includes(o.payment_status)?'Платёж на проверке':'К оплате сейчас')}: <strong>${esc(moneyUzs(o.amount_due_uzs))}</strong></p><small>1 USD = ${esc(moneyUzs(o.exchange_rate))} · CBU · ${esc(o.exchange_date)}</small><p>${this.text('Kurs va ikki qism summasi shu buyurtma uchun saqlangan.','Курс и суммы обоих платежей зафиксированы для этого заказа.')}</p>`;
-        root.querySelector('.payment-total').after(split);
-        root.querySelector('.payment-file-help').textContent=editable?this.text('Faqat shu bosqich cheki · JPEG, PNG, WebP · 5 MB','Чек только этого платежа · JPEG, PNG, WebP · 5 МБ'):waiting?this.text('Keyingi to‘lov buyurtma O‘zbekistonga kelganda ochiladi.','Следующий платёж откроется после прибытия заказа в Узбекистан.'):root.querySelector('.payment-file-help').textContent;
+        <button id="refreshPayment" type="button">${icon('M4 10a8 8 0 1 1 2 8M4 4v6h6')}${t('Holatni yangilash','Обновить статус')}</button>
+        <p id="payUpdate" role="status"></p>
+        <details class="payment-access"><summary>${t('Buyurtma havolasini saqlash','Сохранить ссылку на заказ')}</summary><p>${t('Bu maxfiy havola. Uni olgan odam buyurtmaga kira oladi.','Это секретная ссылка. Её получатель получит доступ к заказу.')}</p><button id="copyOrderAccess" type="button">${t('Havolani nusxalash','Копировать ссылку')}</button></details>`;
+      root.innerHTML = sections;
+      root.scrollTop = 0;
+      if (splitPlan) {
+        const split = root.querySelector('#firstReceipt');
         if (o.deposit_paid_at && o.payment_phase==='balance') {
           const viewDeposit=document.createElement('button');viewDeposit.type='button';viewDeposit.textContent=this.text('Birinchi 50% chekini ko‘rish','Посмотреть чек первых 50%');
           viewDeposit.onclick=async()=>{
@@ -207,7 +255,7 @@ const V7 = {
           };split.append(viewDeposit);
         }
       }
-      document.querySelector('#closePayment').focus();
+      document.querySelector('#closePayment').focus({preventScroll:true});
       root.querySelector(".v7-details").textContent = details;
       if (o.has_receipt) {
         const view = document.createElement("button");
@@ -232,7 +280,7 @@ const V7 = {
             image.alt = this.text("To‘lov cheki", "Платёжный чек");
             image.className = 'payment-saved-image';
             image.onload = () => URL.revokeObjectURL(url);
-            if (generation !== this.paymentGeneration) return;
+            if (generation !== this.paymentGeneration) { URL.revokeObjectURL(url); return; }
             root.querySelector('#savedReceipt .payment-saved-image')?.remove();
             root.querySelector('#savedReceipt').append(image);
           } catch (e) {
@@ -254,6 +302,14 @@ const V7 = {
         try { await navigator.clipboard.writeText(value); showToast(this.text('Nusxalandi','Скопировано')); }
         catch { showToast(this.text('Nusxalab bo‘lmadi. Matnni belgilab nusxalang.','Не удалось скопировать. Выделите текст и скопируйте.')); }
       };
+      const copyDue = root.querySelector("#copyDue");
+      copyDue.onclick = () => { if (hasCopy) copy(String(Number(stage))); };
+      const replace = root.querySelector('#replaceReceipt');
+      const picker = root.querySelector('#receiptPick');
+      replace.onclick = () => {
+        picker.hidden = !picker.hidden;
+        replace.setAttribute('aria-expanded',String(!picker.hidden));
+      };
       root.querySelector("#copyPayment").onclick = () => copy(details);
       root.querySelector("#refreshPayment").onclick = () => this.payment(code);
       root.querySelector("#copyOrderAccess").onclick = () =>
@@ -272,12 +328,42 @@ const V7 = {
         if (previewURL) URL.revokeObjectURL(previewURL);
         previewURL = null;
         if (!root.querySelector('#receiptPreview')) return;
+        picker.hidden = !editable || (submitted && replace.getAttribute('aria-expanded') !== 'true');
+        replace.hidden = !editable || !submitted;
+        root.querySelector('#refreshPayment').disabled = false;
         root.querySelector('#receiptPreview').hidden = true;
         root.querySelector('#receiptPreviewImage').removeAttribute('src');
         root.querySelector('#sendReceipt').disabled = true;
         root.querySelectorAll('input[type=file]').forEach(x => x.value = '');
       };
-      this.paymentCleanup = clearPreview;
+      // Keep the current view and focus unless server-side state actually changes.
+      let polling = false, pollTimer;
+      const hint = root.querySelector('#payUpdate');
+      const watching = !closed && (checking || waiting);
+      const watchText = this.text('Holat avtomatik yangilanadi.', 'Статус обновится автоматически.');
+      const checkStatus = async () => {
+        if (document.hidden || uploading || selectedFile || polling || generation !== this.paymentGeneration) return;
+        polling = true;
+        try {
+          const latest = await this.request('/api/orders/'+encodeURIComponent(code), { headers:{'X-Order-Token':access.token} });
+          if (generation !== this.paymentGeneration || selectedFile || uploading) return;
+          if (latest.order_code === o.order_code && ['order_status','payment_phase','payment_status','payment_version'].some(k=>latest[k]!==o[k])) {
+            await this.payment(code,latest);
+          } else hint.textContent=watchText;
+        } catch {
+          if (generation === this.paymentGeneration) hint.textContent=this.text('Aloqa uzildi. Yana tekshiramiz.','Нет связи. Проверим ещё раз.');
+        } finally { polling = false; }
+      };
+      if (watching) {
+        hint.textContent=watchText;
+        pollTimer=setInterval(checkStatus,30000);
+        document.addEventListener('visibilitychange',checkStatus);
+      }
+      this.paymentCleanup = () => {
+        clearInterval(pollTimer);
+        document.removeEventListener('visibilitychange',checkStatus);
+        clearPreview();
+      };
       root.querySelector('#cancelReceipt').onclick = () => { clearPreview(); feedback.textContent = ''; };
       root.querySelector('#sendReceipt').disabled = true;
       for (const input of root.querySelectorAll("input[type=file]")) {
@@ -299,7 +385,11 @@ const V7 = {
           selectedFile = f; previewURL = URL.createObjectURL(f);
           root.querySelector('#receiptPreviewImage').src = previewURL;
           root.querySelector('#receiptFileName').textContent = f.name;
+          picker.hidden = true;
+          replace.hidden = true;
+          root.querySelector('#refreshPayment').disabled = true;
           root.querySelector('#receiptPreview').hidden = false;
+          root.querySelector('#sendReceipt').scrollIntoView?.({block:'nearest'});
           root.querySelector('#sendReceipt').disabled = false;
         };
       }
@@ -325,7 +415,7 @@ const V7 = {
           uploading = false;
           if (generation === this.paymentGeneration) {
             root.removeAttribute('aria-busy');
-            root.querySelectorAll('input, #sendReceipt, #cancelReceipt, #refreshPayment').forEach(x => x.disabled = false);
+            root.querySelectorAll('input, #sendReceipt, #cancelReceipt').forEach(x => x.disabled = false);
           }
         }
       };

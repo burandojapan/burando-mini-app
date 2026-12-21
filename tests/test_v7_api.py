@@ -34,7 +34,9 @@ ORDER = dict(
 
 
 @pytest.fixture
-def client(monkeypatch):
+def client(monkeypatch, request):
+    # Keep this case's quota independent of other clients sharing the test app.
+    client_id = request.node.name
     for key in [
         "ALL_PROXY",
         "HTTPS_PROXY",
@@ -96,7 +98,7 @@ def client(monkeypatch):
         patch.object(store, "ADMIN_KEY", "admin-test-key"),
         patch.object(httpx.AsyncClient, "request", request),
     ):
-        yield TestClient(store.app), calls
+        yield TestClient(store.app, client=(client_id, 50000)), calls
 
 
 def checkout():
@@ -311,3 +313,12 @@ def test_security_headers(client):
     assert r.status_code == 200
     assert r.headers["referrer-policy"] == "no-referrer"
     assert r.headers["x-content-type-options"] == "nosniff"
+
+
+def test_admin_session_does_not_fetch_full_catalog(client):
+    c, calls = client
+    assert c.get('/api/admin/session').status_code == 401
+    response = c.get('/api/admin/session', headers={'X-Admin-Key':'admin-test-key'})
+    assert response.json() == {'ok': True}
+    assert 'no-store' in response.headers['cache-control']
+    assert not calls

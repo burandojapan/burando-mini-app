@@ -15,7 +15,7 @@ ASSETS = (
     "boutique.css", "boutique.js", "stylist.js", "japan.js",
     "shop.css", "model-names.js", "shop.js", "app.js", "v7.js", "marketplace.js", "storefront-ui.js", "catalog-tools.js",
     "split-payments.js", "image-search.js", "telegram-link.js", "entry-link.js",
-    "style.css", "v7.css", "marketplace.css", "telegram-link.css",
+    "style.css", "v7.css", "payment.css", "marketplace.css", "telegram-link.css",
 )
 HEADERS = """/*
   X-Content-Type-Options: nosniff

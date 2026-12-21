@@ -76,7 +76,7 @@
   }
   const overview = page(
     "overview",
-    `<div class="sectionHead"><div><p class="eyebrow">DO‘KON BOSHQARUVI</p><h1>Bugungi ishlaringiz</h1></div><button id="workspaceRefresh" class="secondary">Yangilash</button></div><p class="help">Ko‘rsatkichlar serverdan yuklangan buyurtmalar asosida. Bu foyda hisoboti emas.</p><div id="adminMetrics" class="metrics"></div><div class="overview-grid"><section class="card"><h2>Avval tekshiring</h2><div id="adminTasks"></div></section><section class="card"><h2>Oxirgi buyurtmalar</h2><div id="adminRecent"></div></section></div><p id="adminUpdated" class="help" role="status"></p>`,
+    `<div class="sectionHead"><div><p class="eyebrow">BURANDO JAPAN STORE</p><h1>Boshqaruv</h1></div><button id="workspaceRefresh" class="secondary">Yangilash</button></div><div id="adminMetrics" class="metrics"></div><div class="overview-grid"><section class="card"><h2>Avval tekshiring</h2><div id="adminTasks"></div></section><section class="card"><h2>Oxirgi buyurtmalar</h2><div id="adminRecent"></div></section></div><p id="adminUpdated" class="help" role="status"></p>`,
   );
   const banners = page(
     "banners",
@@ -113,7 +113,7 @@
   notificationDetails.append(notifications);
   settings.append(notificationDetails);
   const tabs = [
-    ["overview", "Umumiy"],
+    ["overview", "Asosiy"],
     ["orders", "Buyurtmalar"],
     ["products", "Mahsulotlar"],
     ["banners", "Bannerlar"],
@@ -362,11 +362,16 @@
       );
     }
   };
-  loadOrders = async function () {
-    const key = adminKey;
+  let orderRequest = 0;
+  const busyEditing = () => pending.size > 0 || !!document.querySelector('.admin-dialog[open]') ||
+    !!document.querySelector('.delivery-controls select[data-changed]') ||
+    document.activeElement?.matches('.delivery-controls select');
+  loadOrders = async function ({ background = false } = {}) {
+    if (background && busyEditing()) return false;
+    const key = adminKey, version = ++orderRequest;
     try {
       const data = await api("/api/admin/orders");
-      if (key !== adminKey) return;
+      if (key !== adminKey || orderRequest !== version || (background && busyEditing())) return false;
       if (!Array.isArray(data)) throw Error("Buyurtma javobi noto‘g‘ri");
       orders = data;
       state.ordersReady = true;
@@ -375,8 +380,10 @@
       renderOverview();
       errorNotice("orders", "");
       $("adminUpdated").textContent =
-        "Oxirgi yangilanish: " + new Date().toLocaleTimeString("uz-UZ");
+        "Yangilandi · " + new Date().toLocaleTimeString("uz-UZ",{hour:'2-digit',minute:'2-digit'});
+      return true;
     } catch (e) {
+      if (orderRequest !== version || key !== adminKey) return false;
       errorNotice(
         "orders",
         "Buyurtmalar yuklanmadi: " +
@@ -423,6 +430,8 @@
     });
     if (tab === "orders") loadOrders();
     if (tab === "banners") $("v7LoadBanners").click();
+    window.scrollTo(0,0);
+    return true;
   };
   function missingPhotos(p) {
     if (p.active === false) return [];
@@ -513,6 +522,8 @@
   }
   function orderFilter(value) {
     state.orderView = "all";
+    $("adminOrderSearch").value = "";
+    $("adminOrderDelivery").value = "";
     $("adminOrderPayment").value = value;
     state.orderPage = 1;
     switchTab("orders");
@@ -531,11 +542,11 @@
       ["receipt_submitted", "under_review"].includes(o.payment_status),
     );
     const metrics = [
-      ["Yuklangan buyurtmalar", orders.length],
-      ["Tekshiriladigan cheklar", attention.length],
-      ["To‘langan buyurtmalar", paid.length],
+      ["Buyurtmalar", orders.length],
+      ["Cheklar navbati", attention.length],
+      ["To‘liq to‘langan", paid.length],
       [
-        "Tasdiqlangan summa",
+        "Tasdiqlangan summa · to‘liq",
         money(paid.reduce((s, o) => s + Number(o.total || 0), 0)),
       ],
     ];
@@ -560,7 +571,7 @@
       ),
     );
     if (state.productsReady) {
-      const gaps = products.map(missingPhotos).filter(list=>list.length);
+      const gaps = products.filter(p=>p.active!==false).map(missingPhotos).filter(list=>list.length);
       if (gaps.length) {
         const count = gaps.reduce((n, list) => n + list.length, 0);
         tasks.append(task(`${gaps.length} ta mahsulotda ${count} ta rang surati yetishmaydi →`, () => {
@@ -575,7 +586,7 @@
       const missing = products.filter(
         (p) => p.active !== false && !(p.price > 0),
       ).length;
-      tasks.append(
+      if (missing) tasks.append(
         task(`${missing} ta mahsulotga USD narxi kerak →`, () => {
           $("adminProductStatus").value = "missing";
           state.productPage = 1;
@@ -804,7 +815,7 @@
                 o.payment_status,
               ) && o.order_status !== "cancelled"
             : payment === "awaiting_payment"
-              ? ["pending", "awaiting_payment"].includes(o.payment_status)
+              ? ["pending", "awaiting_payment"].includes(o.payment_status) && !["cancelled","delivered"].includes(o.order_status)
               : o.payment_status === payment)) &&
         (!delivery || o.order_status === delivery),
     );
@@ -832,8 +843,16 @@
       head.innerHTML = `<div><span class="meta">${esc(formatDate(o.created_at))}</span><h3>${esc(o.order_code)}</h3></div><div class="order-amount"><strong>${money(o.total)}</strong><small>${uzs(o.total_uzs)}</small></div>`;
       card.append(head);
       if(o.payment_plan==='split_50') {
-        const summary=document.createElement('p');summary.className='split-quote';
-        summary.textContent='50% oldindan: '+uzs(o.deposit_uzs)+(o.deposit_paid_at?' ✓':' · kutilmoqda')+' · Qolgan 50%: '+uzs(o.balance_uzs)+(o.balance_paid_at?' ✓':' · O‘zbekistonga kelgandan keyin')+' · Kurs: '+o.exchange_rate+' · '+o.exchange_date+' · CBU';card.append(summary);
+        const summary=document.createElement('div');summary.className='desk-split';
+        const step = o.payment_phase==='balance' ? 'balance' : 'deposit';
+        for (const part of ['deposit','balance']) {
+          const stage = document.createElement('div'), label = document.createElement('span'), n = document.createElement('b');
+          label.textContent = (part === 'deposit' ? 'Avans · 50%' : 'Qoldiq · 50%') + (o[part+'_paid_at'] ? ' ✓' : '');
+          n.textContent = uzs(o[part+'_uzs']);
+          stage.className = o[part+'_paid_at'] ? 'settled' : part === step && o.order_status !== 'cancelled' ? 'current' : '';
+          stage.append(label,n);summary.append(stage);
+        }
+        card.append(summary);
       }
       const badges = document.createElement("div");
       badges.className = "row";
@@ -932,6 +951,10 @@
           info.append(dt, dd);
         }
       }
+      if (o.payment_plan==='split_50') {
+        const dt=document.createElement("dt"), dd=document.createElement("dd");
+        dt.textContent='Saqlangan kurs';dd.textContent='1 USD = '+uzs(o.exchange_rate)+' · CBU · '+o.exchange_date;info.append(dt,dd);
+      }
       details.append(info);
       if (o.telegram_verified) {
         const p = document.createElement("p");
@@ -967,7 +990,12 @@
           row.append(image);
         }
         const text = document.createElement("div");
-        text.textContent = `${i.title || i.product_code} × ${i.qty} · ${i.product_code} · ${i.size || "—"} / ${i.color || "—"} · ${money(i.line_total)}${i.line_total_uzs != null ? " · " + uzs(i.line_total_uzs) : ""}`;
+        const fields = [`${i.title || i.product_code || "Mahsulot"} × ${i.qty ?? "—"}`];
+        if (i.title && i.product_code && i.product_code !== i.title) fields.push(i.product_code);
+        if (i.size || i.color) fields.push([i.size, i.color].filter(Boolean).join(" / "));
+        if (i.line_total != null) fields.push(money(i.line_total));
+        if (i.line_total_uzs != null) fields.push(uzs(i.line_total_uzs));
+        text.textContent = fields.join(" · ");
         row.append(text);
         details.append(row);
       }
@@ -988,6 +1016,10 @@
         select.append(opt);
       }
       select.value = o.order_status;
+      select.onchange = () => {
+        if (select.value === o.order_status) delete select.dataset.changed;
+        else select.dataset.changed = "true";
+      };
       select.disabled = locked;
       label.append(select);
       const save = button(
@@ -1242,7 +1274,8 @@
     $("logoutBtn").classList.remove("hidden");
     sessionLabel.hidden = false;
     switchTab("overview");
-    loadOrders();
+    document.dispatchEvent(new Event("burando:session"));
+    if (state.tab !== "orders") loadOrders();
     renderProducts();
     renderOverview();
   };
@@ -1269,7 +1302,11 @@
     expanded.clear();
     $("productsList").replaceChildren();
     $("ordersList").replaceChildren();
+    orderRequest++;
     $("adminMetrics").replaceChildren();
+    $("adminTasks").replaceChildren();
+    $("adminUpdated").textContent="";
+    $("adminOrderSearch").value="";
     $("adminRecent").replaceChildren();
     document.querySelectorAll(".admin-dialog").forEach(closeDialog);
     $("logoutBtn").classList.add("hidden");
@@ -1293,6 +1330,18 @@
   });
   $("v7BannerForm").append(bannerCancel);
   window.AdminWorkspace = {
+    isReady: () => !!adminKey && state.ordersReady,
+    isCatalogReady: () => !!adminKey && state.productsReady,
+    openOrder(code) {
+      if (!adminKey || !switchTab('orders')) return false;
+      state.orderView='all';state.orderPage=1;
+      $("adminOrderSearch").value=code;
+      $("adminOrderPayment").value="";$("adminOrderDelivery").value="";
+      expanded.add(code);renderOrders();
+      return true;
+    },
+    openQueue(filter) { if (adminKey) orderFilter(filter); },
+    syncOrders: () => loadOrders({background:true}),
     refresh: () => Promise.all([loadProducts(), loadOrders()]),
   };
 })();

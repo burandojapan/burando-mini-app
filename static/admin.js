@@ -415,6 +415,7 @@ function showLogin() {
 }
 
 async function login() {
+  if ($("loginBtn").disabled) return;
   adminKey =
     $("adminKey").value.trim();
 
@@ -426,9 +427,7 @@ async function login() {
   $("loginBtn").disabled = true;
   if ($('adminLoginError')) $('adminLoginError').textContent = '';
   try {
-    await api(
-      "/api/admin/products"
-    );
+    await api("/api/admin/session");
 
     sessionStorage.setItem(
       "burandoAdminKey",
@@ -1692,16 +1691,15 @@ document.addEventListener(
 );
 
 
-(async function start() {
+if (!adminKey) showLogin();
+else document.addEventListener("DOMContentLoaded", async function start() {
   if (!adminKey) {
     showLogin();
     return;
   }
 
   try {
-    await api(
-      "/api/admin/products"
-    );
+    await api("/api/admin/session");
 
     showAdmin();
 
@@ -1716,4 +1714,4 @@ document.addEventListener(
 
     showLogin();
   }
-})();
+});

@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 from notifications import install
 
 
-def make_client(monkeypatch, *, transport=True, bot='brnd_test_bot', fail_send=False):
+def make_client(monkeypatch, *, transport=True, bot='brnd_test_bot', fail_send=False, production=False):
     monkeypatch.setenv('STAGING_TEST_NOTIFICATIONS','true' if transport else 'false')
     monkeypatch.setenv('STAGING_BOT_USERNAME','brnd_test_bot')
     cfg={'enabled':True,'admin_chat_id':'42','test_recipient_ids':['42','43'],'enabled_since':'2026-10-17T00:00:00+00:00'}
@@ -37,7 +37,7 @@ def make_client(monkeypatch, *, transport=True, bot='brnd_test_bot', fail_send=F
     monkeypatch.setattr(httpx.AsyncClient,'request',request)
     def auth(key):
         if key!='test-key':raise HTTPException(401,'Unauthorized')
-    app=FastAPI();install(app,SimpleNamespace(ENVIRONMENT=SimpleNamespace(name='staging',notifications_enabled=False),BOT_TOKEN='not-a-real-token',SUPABASE_URL='https://test.supabase.co',sb_headers=lambda *args:{},require_admin_key=auth))
+    app=FastAPI();install(app,SimpleNamespace(ENVIRONMENT=SimpleNamespace(name='production' if production else 'staging',notifications_enabled=production),BOT_TOKEN='not-a-real-token',SUPABASE_URL='https://test.supabase.co',sb_headers=lambda *args:{},require_admin_key=auth))
     return TestClient(app),cfg,queue,sends,patches,claims
 
 
@@ -58,6 +58,8 @@ def test_expected_test_bot_and_recipient_allowlist(monkeypatch):
     r=c.post('/api/admin/notifications/dispatch',headers={'X-Admin-Key':'test-key'})
     assert r.json()['processed']==4
     assert [x['chat_id'] for x in sends]==['42','43']
+    assert sends[0]['disable_notification'] is False
+    assert 'reply_markup' not in sends[0] and 'disable_notification' not in sends[1]
     assert all(x['text'].startswith('🧪 BURANDO TEST') for x in sends)
     assert [p['status'] for p in patches]==['sent','sent','blocked','blocked']
     assert claims[0]['p_since']==cfg['enabled_since']
@@ -88,3 +90,16 @@ def test_delivery_failure_is_retried_without_token_in_error(monkeypatch):
     assert c.post('/api/admin/notifications/dispatch',headers={'X-Admin-Key':'test-key'}).status_code==200
     assert patches[0]['status']=='pending' and 'available_at' in patches[0]
     assert 'not-a-real-token' not in str(patches)
+
+
+def test_admin_shortcut_excludes_customer_credentials(monkeypatch):
+    c, cfg, queue, sends, *_ = make_client(monkeypatch, production=True)
+    for recipient in ('admin', 'customer'):
+        row = item(2, recipient)
+        row['message'] = 'BURANDO · BR-261221-DEADBEEF\nChek olindi.'
+        queue.append(row)
+    response = c.post('/api/admin/notifications/dispatch', headers={'X-Admin-Key': 'test-key'})
+    assert response.json()['processed'] == 2
+    assert sends[0]['disable_notification'] is False
+    assert sends[0]['reply_markup']['inline_keyboard'][0][0]['url'] == 'https://burando-mini-app.onrender.com/admin#order=BR-261221-DEADBEEF'
+    assert 'reply_markup' not in sends[1]

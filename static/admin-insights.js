@@ -56,7 +56,7 @@
     queue.append(el('p','Matnni tekshiring. Shaxsiy ma’lumotlarni e’lon qilmang. Faqat to‘liq to‘langan va yetkazilgan buyurtmalar qabul qilinadi.','help'));
     if(!rows.length)queue.append(el('p','Hali fikr kelmagan.','help'));
     for(const r of rows){
-      const part=el('div');
+      const part=el('div');part.setAttribute("data-feedback",r.id);
       part.append(el('strong',r.sku+' · '+'★'.repeat(r.stars)+' · '+({pending:'Yangi',published:'E’lon qilingan',hidden:'Yashirilgan'}[r.state]||'')),el('p',r.body));
       for(const [state,label] of [['published','E’lon qilish'],['hidden','Yashirish']]){
         if(state===r.state)continue;
@@ -82,6 +82,17 @@
     if(b.status==='fulfilled'&&Array.isArray(b.value))moderate(b.value);
     else queue.textContent='Fikrlarni yuklab bo‘lmadi.';
   }
+  document.addEventListener('burando:feedback',async e=>{
+    const key=adminKey;
+    if (!key) return;
+    try{
+      const rows=await api('/api/admin/feedback');
+      if (key!==adminKey) return;
+      moderate(rows);
+      const found=[...queue.querySelectorAll('[data-feedback]')].find(x=>x.dataset.feedback===e.detail);
+      (found||queue).scrollIntoView?.({block:'center'});
+    } catch { if(key===adminKey) toast('Fikrlarni yuklab bo‘lmadi'); }
+  });
   period.onchange=refresh;
   document.addEventListener('burando:overview',refresh);
   document.addEventListener('burando:logout',()=>{generation++;body.replaceChildren();queue.replaceChildren();});

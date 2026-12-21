@@ -247,6 +247,11 @@ async def admin_delete_product(code: str, x_admin_key: str = Header(default=""))
     if not rows: raise HTTPException(404,"Product not found")
     return {"ok":True,"hidden":True,"code":code}
 
+@app.get("/api/admin/session")
+async def admin_session(x_admin_key: str = Header(default="")):
+    require_admin_key(x_admin_key)
+    return {"ok": True}
+
 @app.get("/api/admin/orders")
 async def admin_orders(x_admin_key: str = Header(default="")):
     require_admin_key(x_admin_key)

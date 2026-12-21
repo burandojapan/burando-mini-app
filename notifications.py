@@ -14,6 +14,21 @@ from pydantic import BaseModel, Field
 log = logging.getLogger('burando.notifications')
 
 
+def panel_event(row):
+    """Reduce a server-generated outbox record to a safe admin inbox entry."""
+    lines = str(row.get("message") or "").splitlines()
+    match = re.fullmatch(r"BURANDO · ([A-Za-z0-9_-]{3,60})", lines[0]) if lines else None
+    label = lines[1].split(".")[0][:90] if len(lines) > 1 and match else ""
+    if label.startswith(("Buyurtma yaratildi", "Заказ создан")):
+        kind, label = "order", "Yangi buyurtma"
+    elif label.startswith(("Chek olindi", "Chek tekshiruvga yuborildi", "Чек отправлен")):
+        kind, label = "receipt", "Yangi chek"
+    else:
+        kind = "update"
+    return {"id": "o" + str(row["id"]), "kind": kind, "title": label or "Buyurtma yangilandi",
+            "code": match[1] if match else "", "at": row.get("created_at")}
+
+
 class NoticeConfig(BaseModel):
     enabled: bool = False
     admin_chat_id: str = ''
@@ -124,7 +139,16 @@ def install(app, ns):
                             message = '🧪 BURANDO TEST · Haqiqiy savdo emas\n'+message
                         current = await config()
                         if current.get('enabled') and current.get('enabled_since') == cfg['enabled_since']:
-                            await telegram('sendMessage', {'chat_id':target,'text':message[:4000], 'disable_web_page_preview':True})
+                            outgoing = {'chat_id':target,'text':message[:4000], 'disable_web_page_preview':True}
+                            if item['audience'] == 'admin':
+                                outgoing['disable_notification'] = False
+                                code = panel_event(item)['code']
+                                if code and ns.ENVIRONMENT.name == 'production':
+                                    outgoing['reply_markup'] = {'inline_keyboard': [[{
+                                        'text': 'Buyurtmani ochish',
+                                        'url': 'https://burando-mini-app.onrender.com/admin#order=' + code
+                                    }]]}
+                            await telegram('sendMessage', outgoing)
                             patch = {'status':'sent','last_error':'','lease_until':None}
                         else:
                             patch = {'status':'blocked','last_error':'Configuration changed','lease_until':None}
@@ -135,6 +159,28 @@ def install(app, ns):
                 await rest('PATCH','notification_outbox',params={'id':'eq.'+str(item['id']),'status':'eq.sending','attempts':'eq.'+str(item['attempts'])},json=patch)
                 processed += 1
             return {'enabled':True,'processed':processed}
+
+    @app.get('/api/admin/activity')
+    async def activity(x_admin_key: str = Header(default='')):
+        # The panel is independent of Telegram settings and send/retry status.
+        ns.require_admin_key(x_admin_key)
+        records, reviews = await asyncio.gather(
+            rest('GET', 'notification_outbox', params={
+                'select': 'id,created_at,message', 'audience': 'eq.admin',
+                'order': 'id.desc', 'limit': '50'}),
+            rest('GET', 'burando_feedback', params={
+                'select': 'id,created_at,sku', 'state': 'eq.pending',
+                'order': 'created_at.desc', 'limit': '20'}),
+            return_exceptions=True)
+        if isinstance(records, BaseException):
+            raise HTTPException(503, 'Buyurtma xabarlarini yuklab bo‘lmadi')
+        events = [panel_event(row) for row in records or []]
+        partial = isinstance(reviews, BaseException)
+        if not partial:
+            events.extend({'id': 'r' + str(row['id']), 'kind': 'feedback', 'code': row['sku'],
+                           'at': row['created_at'], 'title': 'Yangi mijoz fikri'} for row in reviews or [])
+        events.sort(key=lambda x: x['at'], reverse=True)
+        return {'events': events, 'reviews_ready': not partial}
 
     @app.get('/api/admin/notifications/config')
     async def get_config(x_admin_key: str = Header(default='')):

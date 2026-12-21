@@ -2,11 +2,11 @@
 <html lang="uz">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <title>BURANDO Admin</title>
     <link rel="stylesheet" href="/static/admin.css?v=5" />
 
-    <meta name="theme-color" content="#050505" />
+    <meta name="theme-color" content="#13273b" />
 
     <meta name="apple-mobile-web-app-capable" content="yes" />
 
@@ -22,6 +22,7 @@
     <link rel="apple-touch-icon" href="/static/burando-admin-180.png" />
 
     <link rel="stylesheet" href="/static/admin-v7.css?v=8.5.1" />
+    <link rel="stylesheet" href="/static/admin-desk.css?v=10">
   </head>
 
   <body>
@@ -31,7 +32,7 @@
         <div class="sub">Admin Panel</div>
       </div>
 
-      <button id="logoutBtn" class="secondary">Chiqish</button>
+      <button id="logoutBtn" class="secondary hidden">Chiqish</button>
 
       <button
         id="installAdminAppBtn"
@@ -44,11 +45,10 @@
 
     <main>
       <section id="loginBox" class="card login">
-        <h2>Admin kirish</h2>
+        <div class="desk-kicker">BURANDO JAPAN STORE</div><h2>Admin panelga kirish</h2>
 
         <p>
-          Do‘konni boshqarish uchun admin kalitingizni kiriting. Kirish faqat
-          ushbu brauzer sessiyasida saqlanadi.
+          Buyurtma va cheklarni boshqarish uchun admin kalitini kiriting. Kalit faqat shu sessiyada saqlanadi.
         </p>
 
         <input
@@ -244,9 +244,9 @@
 
     <div id="toast" class="toast hidden"></div>
 
-    <script src="/static/admin.js?v=13"></script>
+    <script src="/static/admin.js?v=14"></script>
     <script src="/static/admin-v7.js?v=8.1"></script>
-    <script src="/static/admin-workspace.js?v=8.7"></script>
+    <script src="/static/admin-workspace.js?v=10"></script>
     <script src="/static/admin-notifications.js?v=8.4"></script>
 
     <div id="burandoInstallModal" class="burandoInstallModal hidden">
@@ -295,9 +295,11 @@
         </button>
       </div>
     </div>
-  <script src="/static/admin-insights.js?v=8.7"></script>
+  <script src="/static/admin-insights.js?v=10"></script>
     <script src="/static/japan.js?v=9"></script>
   <script src="/static/admin-prices.js?v=9"></script>
   <script src="/static/admin-boutique.js?v=9"></script>
+  <script src="/static/admin-assistant.js?v=10"></script>
+  <script src="/static/admin-desk.js?v=10"></script>
 </body>
 </html>

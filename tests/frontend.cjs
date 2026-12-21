@@ -349,6 +349,11 @@ const sample = {
   await new Promise(r=>setTimeout(r,30));
   assert.equal(requests.filter(([url,options])=>url.endsWith('/receipt')&&options.method==='POST').length,1,'prevent duplicate sends');
   assert.equal(w.document.querySelector('.v7-status').dataset.status,'receipt_submitted','receipt upload never marks paid');
+  assert.ok(w.document.querySelector('.payment-bank').hidden,'submitted receipts should not prompt another transfer');
+  assert.ok(w.document.querySelector('#receiptPick').hidden);
+  assert.match(w.document.querySelector('.payment-guidance').textContent,/Qayta to‘lamang|Не платите повторно/);
+  w.document.querySelector('#replaceReceipt').click();
+  assert.equal(w.document.querySelector('#receiptPick').hidden,false);
   paymentStatus='under_review';await w.V7.payment('BR-TEST');
   assert.equal(w.document.querySelector('#receiptGallery').disabled,true);
   assert.equal(w.document.querySelector('#paymentModal .v7-upload').hidden,true);
@@ -373,7 +378,13 @@ const sample = {
   assert.equal(w.document.querySelector('.v7-upload').hidden,false,'second receipt upload opens after arrival');
   assert.match(w.document.querySelector('#paymentBody .split-quote h3').textContent,/2\/2/);
   assert.ok([...w.document.querySelectorAll('#paymentBody .split-quote button')].some(b=>/Birinchi|первых/.test(b.textContent)),'first receipt remains accessible');
+  assert.match(w.document.querySelector('.pay-now').textContent,/900.000/);
+  assert.equal(w.document.querySelector('#copyDue').hidden,false);
+  paymentStatus='rejected';await w.V7.payment('BR-TEST');
+  assert.equal(w.document.querySelector('#receiptPick').hidden,false);
+  assert.equal(w.document.querySelector('#copyDue').hidden,true);
   w.V7.closePayment();
+  assert.equal(w.document.querySelector('#paymentBody').textContent,'');
   assert.equal(errors.length, 0, errors.map((e) => e.message).join("\n"));
   console.log(
     "Frontend: text/brand search, on-device photo search/reset, compact filters apply/cancel/reset/range, single banner, catalog, loading, SALE, favorites, RU, bottom navigation, photo pinch/zoom/gallery, detail, cart, checkout, payment PASS",
