@@ -50,8 +50,9 @@ export async function catalog(request, key, fetcher = fetch) {
   if (path === '/api/rate') return ratePreview(fetcher);
   if (path === '/api/health') return json({ok:true,environment:'production',storefront:'burando-japan',version:2});
   const photoRequest=path.match(/^\/api\/uniqlo\/(BD-\d{6})$/);
-  if (!photoRequest && path !== '/api/products') return json({detail:'Not found'},404);
+  if (!photoRequest && path !== '/api/products' && path !== '/api/photo-index') return json({detail:'Not found'},404);
   if (!/^sb_publishable_[a-zA-Z0-9_-]+$/.test(key)) return json({detail:'Catalog unavailable'},503);
+  if (path === '/api/photo-index') return photoIndex(key,fetcher);
   if (photoRequest) return uniqloDetails(photoRequest[1],key,fetcher);
   const url = new URL('/rest/v1/products',PROJECT);
   const batch = 800;
@@ -179,4 +180,33 @@ export async function uniqloDetails(sku,key,fetcher) {
     jpMemory.set(sku,{value,expires:Date.now()+1800000});
     return json(value);
   } catch {return json({detail:'Extra photos unavailable'},503);}
+}
+
+
+// No customer uploads. Only anonymous access to the active public signature projection.
+async function photoIndex(key,fetcher){
+  const url = new URL('/rest/v1/burando_photo_index',PROJECT);
+  const batch = 500, rows = [];
+  url.search = new URLSearchParams({select:'sku,grid',order:'sku.asc',limit:String(batch)});
+  const timeout = new AbortController(), timer = setTimeout(()=>timeout.abort(),20000);
+  try {
+    let after='';
+    for(;;){
+      const response=await fetcher(url.href,{method:'GET',redirect:'manual',signal:timeout.signal,
+        headers:{apikey:key,accept:'application/json'}});
+      if(![200,206].includes(response.status))throw Error('Index unavailable');
+      const page=await response.json();
+      if(!Array.isArray(page)||page.length>batch)throw Error('Invalid page');
+      for(const row of page){
+        if(typeof row.sku!=='string'||row.sku<=after)throw Error('Invalid cursor');
+        after=row.sku;
+        if(typeof row.grid==='string'&&row.grid.length===1604)rows.push({sku:row.sku,grid:row.grid});
+      }
+      if(page.length<batch)break;
+      url.searchParams.set('sku','gt.'+after);
+    }
+    return json(rows);
+  } catch {
+    return json({detail:'Index temporarily unavailable'},503);
+  } finally {clearTimeout(timer);}
 }

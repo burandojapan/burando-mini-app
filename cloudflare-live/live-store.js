@@ -36,7 +36,7 @@
     history.replaceState(null,'',location.pathname+location.search+(remaining?'#'+remaining:''));
   }
   restoreLegacyCart();
-  const get = new Set(['/api/settings', '/api/banners','/api/products','/api/rate','/api/reviews','/api/boutique']);
+  const get = new Set(['/api/settings', '/api/banners','/api/photo-index','/api/products','/api/rate','/api/reviews','/api/boutique']);
   const post = new Set(['/api/shop/event','/api/checkout/quote','/api/order','/api/telegram/orders',
     '/api/telegram/entry','/api/search/image','/api/telegram-link/start',
     '/api/telegram-link/status','/api/telegram-link/revoke',
@@ -88,7 +88,7 @@
     if(url.origin!==location.origin || !url.pathname.startsWith('/api/')) return rawFetch(input,init);
     const method=(init.method||'GET').toUpperCase();
     if(location.origin!==origin || !allowed(method,url.pathname)) throw Error('Unsupported storefront request');
-    if (method==='GET' && url.pathname.startsWith('/api/uniqlo/')) return rawFetch(url.pathname,{...options,signal:init.signal});
+    if (method==='GET' && (url.pathname==='/api/photo-index'||url.pathname.startsWith('/api/uniqlo/'))) return rawFetch(url.pathname,{...options,signal:init.signal});
     if (url.pathname==='/api/rate' && method==='GET') {
       try {
         const r=await rawFetch('/api/rate',{...options,signal:AbortSignal.timeout(5500)});

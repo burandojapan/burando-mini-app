@@ -48,6 +48,13 @@ const sample = {
   w.scrollTo = () => {};
   const viewport=new w.EventTarget();viewport.height=800;w.visualViewport=viewport;
   w.navigator.clipboard = { writeText: async () => {} };
+  const photoPixels=Uint8ClampedArray.from({length:1600},(_,i)=>i%4===3?255:(i>=400&&i<1160?29:245));
+  w.HTMLCanvasElement.prototype.getContext=()=>({fillRect(){},drawImage(){},getImageData(){return {data:photoPixels};}});
+  w.Image=class{
+    naturalWidth=200;naturalHeight=150;
+    set src(url){queueMicrotask(()=>this.onload());}
+  };
+  const sampleGrid=Buffer.from([146,...photoPixels.filter((v,i)=>i%4!==3)]).toString('base64');
   w.URL.createObjectURL=()=> 'blob:test-photo';w.URL.revokeObjectURL=()=>{};
   w.fetch = async (url, options = {}) => {
     requests.push([url, options]);
@@ -69,7 +76,7 @@ const sample = {
     else if (url === '/api/checkout/quote') data={quote_token:'signed-synthetic',total_usd:'150.00',total_uzs:1800000,deposit_uzs:900000,balance_uzs:900000,exchange_rate:12000,exchange_date:'2026-10-22',expires_at:Math.floor(Date.now()/1000)+900};
     else if (url === "/api/order")
       data = { ok: true, order_code: "BR-TEST", total: 150 };
-    else if (url === '/api/search/image') data={ids:[sample.id],partial:false};
+    else if (url === '/api/photo-index') data=[{sku:sample.id,grid:sampleGrid}];
     else if(url.endsWith('/receipt')&&options.method==='POST') {
       paymentStatus='receipt_submitted';hasReceipt=true;
       data={ok:true,payment_status:paymentStatus};
@@ -91,7 +98,7 @@ const sample = {
   w.eval(
     fs.readFileSync("static/model-names.js","utf8")+"\n"+fs.readFileSync("static/app.js", "utf8") +
       "\n" +
-      fs.readFileSync("static/v7.js", "utf8") + "\n" + fs.readFileSync("static/storefront-ui.js", "utf8") + "\n" + fs.readFileSync("static/catalog-tools.js", "utf8") + "\n" + fs.readFileSync("static/image-search.js", "utf8") + "\n" + fs.readFileSync("static/marketplace.js", "utf8") + "\n" + fs.readFileSync("static/telegram-link.js", "utf8")+"\n"+fs.readFileSync("static/split-payments.js", "utf8")+"\n"+fs.readFileSync("static/shop.js","utf8"),
+      fs.readFileSync("static/v7.js", "utf8") + "\n" + fs.readFileSync("static/storefront-ui.js", "utf8") + "\n" + fs.readFileSync("static/catalog-tools.js", "utf8") + "\n" + fs.readFileSync("static/visual-match.js", "utf8")+"\n"+fs.readFileSync("static/image-search.js", "utf8") + "\n" + fs.readFileSync("static/marketplace.js", "utf8") + "\n" + fs.readFileSync("static/telegram-link.js", "utf8")+"\n"+fs.readFileSync("static/split-payments.js", "utf8")+"\n"+fs.readFileSync("static/shop.js","utf8"),
   );
   await new Promise((r) => setTimeout(r, 40));
   assert.equal(
@@ -133,16 +140,18 @@ const sample = {
   assert.equal(w.document.querySelectorAll('.product-card').length,1,'brand text search');search.value='';
   w.document.querySelector('#openImageSearch').click();
   const imageInput=w.document.querySelector('#imageSearchFile');
-  Object.defineProperty(imageInput,'files',{configurable:true,value:[new w.File(['invalid'],'photo.heic',{type:'image/heic'})]});
+  Object.defineProperty(imageInput,'files',{configurable:true,value:[new w.File(['invalid'],'photo.gif',{type:'image/gif'})]});
   imageInput.dispatchEvent(new w.Event('change'));
   assert.equal(w.document.querySelector('#runImageSearch').disabled,true);
   Object.defineProperty(imageInput,'files',{configurable:true,value:[new w.File(['test'],'photo.png',{type:'image/png'})]});
   imageInput.dispatchEvent(new w.Event('change'));
+  await new Promise(r=>setTimeout(r,10));
   assert.equal(w.document.querySelector('#runImageSearch').disabled,false);
   w.document.querySelector('#runImageSearch').click();await new Promise(r=>setTimeout(r,20));
   assert.ok(!w.document.querySelector('#imageSearchModal').classList.contains('open'));
   assert.equal(w.document.querySelector('#imageSearchResult').hidden,false);
-  assert.ok(requests.some(([url])=>url==='/api/search/image'));
+  assert.ok(requests.some(([url,options])=>url==='/api/photo-index'&&options.method==='GET'&&!options.body));
+  assert.ok(!requests.some(([url])=>url==='/api/search/image'));
   w.document.querySelector('#clearImageSearch').click();
   assert.equal(w.document.querySelector('#imageSearchResult').hidden,true);
   w.document.querySelector('#closeSearchPanel').click();assert.equal(panel.hidden,false);assert.equal(search.value,'');assert.ok(!w.document.body.classList.contains('search-mode'));
@@ -367,7 +376,7 @@ const sample = {
   w.V7.closePayment();
   assert.equal(errors.length, 0, errors.map((e) => e.message).join("\n"));
   console.log(
-    "Frontend: text/brand search, photo upload/search/reset, compact filters apply/cancel/reset/range, single banner, catalog, loading, SALE, favorites, RU, bottom navigation, photo pinch/zoom/gallery, detail, cart, checkout, payment PASS",
+    "Frontend: text/brand search, on-device photo search/reset, compact filters apply/cancel/reset/range, single banner, catalog, loading, SALE, favorites, RU, bottom navigation, photo pinch/zoom/gallery, detail, cart, checkout, payment PASS",
   );
   dom.window.close();
 })().catch((e) => {

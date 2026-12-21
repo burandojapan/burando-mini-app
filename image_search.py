@@ -1,9 +1,10 @@
 """Bounded, local visual resemblance search. No model/brand recognition claims."""
 import asyncio
+import base64
 import time
 from collections import OrderedDict, defaultdict, deque
 from io import BytesIO
-from urllib.parse import urlsplit
+from photo_index import read_index, safe_catalog_url
 
 import httpx
 from fastapi import File, HTTPException, Request, UploadFile
@@ -16,17 +17,21 @@ def descriptor(data, content_type):
     clean = clean_receipt(data, content_type)
     with Image.open(BytesIO(clean)) as source:
         small=source.convert('RGB');small.thumbnail((256,256))
-        mask=ImageChops.difference(small,Image.new('RGB',small.size,'white')).convert('L').point(lambda v:255 if v>25 else 0)
-        bounds=mask.getbbox()
-        if bounds and bounds[2]-bounds[0]>2 and bounds[3]-bounds[1]>2: small=small.crop(bounds)
-        im = ImageOps.pad(small, (32, 32), color='white')
-        spatial = tuple(v / 255 for v in im.resize((4, 4)).tobytes())
-        hist = im.histogram()
-        colors = tuple(sum(hist[channel*256+i:channel*256+i+32]) / 1024
-                       for channel in range(3) for i in range(0,256,32))
-        gray = list(im.convert('L').resize((9, 8)).tobytes())
-        shape = tuple(gray[y*9+x] > gray[y*9+x+1] for y in range(8) for x in range(8))
-        return spatial, colors, shape
+        return describe_rgb(small)
+
+
+def describe_rgb(small):
+    mask=ImageChops.difference(small,Image.new('RGB',small.size,'white')).convert('L').point(lambda v:255 if v>25 else 0)
+    bounds=mask.getbbox()
+    if bounds and bounds[2]-bounds[0]>2 and bounds[3]-bounds[1]>2: small=small.crop(bounds)
+    im = ImageOps.pad(small, (32, 32), color='white')
+    spatial = tuple(v / 255 for v in im.resize((4, 4)).tobytes())
+    hist = im.histogram()
+    colors = tuple(sum(hist[channel*256+i:channel*256+i+32]) / 1024
+                   for channel in range(3) for i in range(0,256,32))
+    gray = list(im.convert('L').resize((9, 8)).tobytes())
+    shape = tuple(gray[y*9+x] > gray[y*9+x+1] for y in range(8) for x in range(8))
+    return spatial, colors, shape
 
 
 def resemblance(a, b):
@@ -36,20 +41,21 @@ def resemblance(a, b):
     return max(0, 1 - (.45*spatial + .35*color + .20*shape))
 
 
-def safe_catalog_url(url, supabase_url):
-    try:
-        parsed = urlsplit(url)
-        if parsed.scheme != 'https' or parsed.username or parsed.password or parsed.port not in (None,443):
-            return False
-        if parsed.hostname == 'images.unsplash.com':
-            return parsed.path.startswith('/photo-')
-        if parsed.hostname == 'image.uniqlo.com':
-            return parsed.path.startswith('/UQ/ST3/')
-        host = urlsplit(supabase_url).hostname
-        return bool(host and host.endswith('.supabase.co') and parsed.hostname == host
-                    and parsed.path.startswith('/storage/v1/object/public/product-images/'))
-    except (ValueError, TypeError):
-        return False
+def ranked_legacy_grid(query, entries, active):
+    """Support previously opened clients that still send a photo to the old route."""
+    scores = {}
+    for row in entries:
+        sku = row["sku"]
+        if sku not in active:
+            continue
+        data = base64.b64decode(row["grid"], validate=True)
+        if len(data) != 1201 or not 0 < data[0] < 255:
+            continue
+        ratio = data[0] / (255 - data[0])
+        dims = (max(1,round(32*min(1,ratio))), max(1,round(32*min(1,1/ratio))))
+        sample = Image.frombytes("RGB",(20,20),data[1:]).resize(dims)
+        scores[sku] = resemblance(query, describe_rgb(sample))
+    return scores
 
 
 def install(app, ns):
@@ -99,7 +105,14 @@ def install(app, ns):
             query=await run_in_threadpool(descriptor,await file.read(MAX_RECEIPT_BYTES+1),(file.content_type or '').lower())
             products=await ns.load_products()
             candidates=[p for p in products if p.get('active',True)]
-            scores={};scanned=set()
+            scores = {}
+            if ns.SUPABASE_URL and getattr(ns,'SUPABASE_KEY',None):
+                try:
+                    entries=await read_index(ns)
+                    scores=await run_in_threadpool(ranked_legacy_grid,query,entries,{p['id'] for p in candidates})
+                except (httpx.HTTPError, ValueError):
+                    pass
+            scanned=set(scores)
             async with httpx.AsyncClient(timeout=6) as client:
                 async def compare(p):
                     urls=(p.get('images') or [p.get('image')])[:2]
@@ -110,7 +123,9 @@ def install(app, ns):
                             scores[p['id']]=max(scores.get(p['id'],0),resemblance(query,value))
                 try:
                     async with asyncio.timeout(20):
-                        await asyncio.gather(*(compare(p) for p in candidates[:120]))
+                        if not scores:
+                            for start in range(0,len(candidates),8):
+                                await asyncio.gather(*(compare(p) for p in candidates[start:start+8]))
                 except TimeoutError:
                     pass
             if not scanned:

@@ -1,0 +1,88 @@
+/* The native image pickers cover the entire tile, including on iOS. */
+#imageSearchModal {--navy:#112535;--slate:#506174;--line:#dce3e9;--soft:#f1f5f8;z-index:175;color:var(--navy);background:rgba(6,16,27,.59)}
+#imageSearchModal [hidden],#imageSearchResult[hidden] {display:none!important}
+#imageSearchModal .image-search-card {
+  width:min(100%,480px);max-height:94vh;max-height:94dvh;overscroll-behavior:contain;
+  padding:10px clamp(16px,5.1vw,26px) calc(21px + env(safe-area-inset-bottom,0px));
+  border-radius:26px 26px 0 0;box-shadow:0 -8px 50px #081e331f;
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif
+}
+#imageSearchModal :is(button,input,label,select),#imageSearchResult button {touch-action:manipulation;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#imageSearchModal button,#imageSearchResult button {
+  display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;border:0;appearance:none;
+  margin:0;padding:0;font-weight:650;color:var(--navy,#112535);background:none;flex-shrink:0
+}
+#imageSearchModal :is(button,input,select,canvas):focus-visible,#imageSearchResult :focus-visible,.photo-choice:has(input:focus-visible) {outline:3px solid #d4850c;outline-offset:1px}
+#imageSearchModal svg,#imageSearchResult svg {width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+#imageSearchModal button:disabled {opacity:.48;cursor:default}
+#imageSearchModal button:not(:disabled):active,.photo-choice:active,#imageSearchResult button:active {opacity:.74;transform:scale(.985)}
+.photo-grip {height:4px;width:38px;border-radius:12px;background:#d7dfe5;margin:0 auto 10px}
+.photo-head {display:flex;justify-content:space-between;align-items:center;gap:4px}
+#imageSearchTitle {margin:0;font-size:clamp(20px,5.9vw,25px);letter-spacing:-.03em;line-height:1.2;font-weight:750;padding:0}
+#imageSearchModal :is(#closeImageSearch,#photoRotate) {width:44px;height:44px;border-radius:50%;background:var(--soft);border:1px solid #16233508}
+#imageSearchDescription {color:var(--slate);line-height:1.44;margin:4px 0 17px;font-size:14px}
+.photo-choices {display:grid;gap:10px}
+.photo-choice {
+  display:flex;gap:13px;align-items:center;position:relative;overflow:hidden;border-radius:16px;
+  padding:11px 14px;min-height:66px;font-weight:650;font-size:16px;letter-spacing:-.01em;
+  border:1px solid var(--line);color:var(--navy);background:white
+}
+.photo-icon {display:grid;place-items:center;border-radius:12px;width:42px;height:42px;background:var(--soft);flex:none}
+#imageSearchModal .photo-icon svg {width:24px;height:24px}
+.photo-choice:first-child {color:#fff;background:var(--navy);border-color:var(--navy)}
+.photo-choice:first-child .photo-icon {color:#ffe2a6;background:#ffffff18}
+#imageSearchModal .photo-arrow {margin-left:auto;width:18px}
+#imageSearchModal .photo-choice input[type=file] {position:absolute;inset:0;display:block;width:100%;height:100%;max-width:none;opacity:0;margin:0;padding:0;z-index:1;font-size:16px}
+#photoLimits,.photo-privacy {font-size:12px;text-align:center;line-height:1.4;color:#59697a}
+#photoLimits {margin:16px 0 6px}
+.photo-privacy {display:flex;align-items:center;gap:6px;justify-content:center}
+#imageSearchModal .photo-privacy svg {width:15px;height:15px;color:#14745c}
+.photo-frame {position:relative;background:#f7f9fb;overflow:hidden;border:1px solid var(--line);border-radius:16px}
+#imageSearchModal #imageSearchPreview {touch-action:none;display:block;width:100%;margin:0;height:auto;aspect-ratio:720/444;cursor:grab;user-select:none;-webkit-user-select:none}
+#imageSearchModal #imageSearchPreview:active {cursor:grabbing}
+#imageSearchModal #photoRotate {position:absolute;top:7px;right:7px;z-index:1;background:#10273ade;color:#fff}
+.photo-frame::after {content:"";position:absolute;pointer-events:none;inset:8px;border:2px solid #14293f88;border-radius:9px;mask:linear-gradient(90deg,#000 16px,transparent 0 calc(100% - 16px),#000 0),linear-gradient(#000 16px,transparent 0 calc(100% - 16px),#000 0);mask-composite:intersect}
+.photo-tools {display:flex;align-items:center;gap:4px;margin:5px 0}
+#imageSearchModal .photo-tools button {min-width:44px;border-radius:10px}
+#imageSearchModal .photo-tools button:not(:disabled):hover {background:var(--soft)}
+#imageSearchModal #photoZoom {margin:0;min-width:50px;flex:1 1 90px;width:0;accent-color:#173449;height:44px;padding:0}
+#imageSearchModal #photoReset {font-size:13px;padding-inline:5px;color:#315a77}
+.photo-filter {display:flex;align-items:center;gap:8px;justify-content:space-between;padding:0 12px;border:1px solid var(--line);border-radius:12px;min-height:48px;font-weight:600;font-size:14px}
+.photo-filter select {flex:1;min-width:0;max-width:70%;text-align:right;text-align-last:right;padding:0 3px;min-height:44px;background:#fff;border:0;color:var(--navy);font-size:16px;font-weight:550}
+#imageSearchModal #imageSearchFeedback {font-size:13px;color:#a81824;line-height:1.4;margin:11px 0}
+#imageSearchFeedback:empty {display:none}
+#imageSearchModal [aria-busy=true] #imageSearchFeedback {color:var(--slate)}
+#photoCommands {margin-top:14px}
+#imageSearchModal #runImageSearch {width:100%;min-height:52px;border-radius:14px;background:var(--navy);color:white;font-size:16px}
+#imageSearchModal #runImageSearch:disabled {opacity:.72}
+#imageSearchModal #photoReplace {margin:3px auto 5px;padding:0 16px;font-size:14px;color:#315a77}
+#searchPanel #openImageSearch {color:#142c3f;margin-right:2px}
+#searchPanel #openImageSearch:active {background:#eaf1f7}
+#searchPanel #openImageSearch svg {width:23px;height:23px}
+#imageSearchResult {background:#fff;border:0;border-radius:13px;padding:6px 7px;gap:3px;margin:0;color:#13283b}
+#imageSearchResult #editPhoto {flex:1 1 auto;min-width:0;justify-content:flex-start;text-align:left;padding:0 4px;gap:10px}
+#imageSearchResult strong,#imageSearchResult small {display:block}
+#imageSearchResult small {margin-top:3px;color:#48667d;font-size:12px;font-weight:500}
+#imageSearchResult #clearImageSearch {width:44px;border-radius:50%;background:#f1f5f8}
+#photoThumb {width:44px;height:44px;border-radius:8px;border:1px solid #dce3e9;flex:none}
+body.photo-results :is(#boutiqueBar,#collections,#shopReviews,#savedBasket,.market-category-nav,#japanResults){display:none!important}
+body.photo-results .section-title {scroll-margin-top:189px}
+@media(min-width:650px) and (min-height:560px){
+  #imageSearchModal {align-items:center}
+  #imageSearchModal .image-search-card {border-radius:24px;padding-top:19px}
+  .photo-grip {display:none}
+}
+@media(max-height:680px) {
+  #imageSearchModal .image-search-card {padding-top:6px}
+  #imageSearchModal .photo-grip {display:none}
+  #imageSearchDescription {margin-bottom:9px}
+  .photo-frame {max-width:min(98%,44vh);margin:auto}
+  #photoCommands {margin-top:8px}
+}
+@media(max-width:350px){
+  #imageSearchModal .photo-choice {gap:9px;padding:10px;font-size:15px}
+  .photo-filter select {font-size:14px}
+}
+@media(prefers-reduced-motion:reduce){
+  #imageSearchModal,#imageSearchModal .image-search-card {transition:none}
+}
