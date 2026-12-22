@@ -1,6 +1,6 @@
 // Public storefront rows only. Checkout and all private data remain on FastAPI.
 export const PROJECT = 'https://rnzubppxzbpbubacpfno.supabase.co';
-export const COLUMNS = 'id,code,name,price,price_uzs,sale_price,sale_price_uzs,sale_start,sale_end,category,description,description_uz,description_ru,images,sizes,colors,color_images,active,uniqlo';
+export const COLUMNS = 'id,code,name,price,price_uzs,sale_price,sale_price_uzs,sale_start,sale_end,category,description,description_uz,description_ru,images,sizes,colors,color_images,active,uniqlo,supplier';
 const aliases = {'oyoq kiyim':'shoes',soat:'watches',kiyim:'clothes',kosmetika:'beauty',aksessuar:'accessories',aksessuarlar:'accessories'};
 const str = value => String(value ?? '');
 function list(v) {
@@ -39,7 +39,9 @@ export function normalizeProduct(row, now = Date.now()) {
   const description = str(row.description);
   const category = str(row.category).trim().toLowerCase();
   const brand = str(row.brand).trim() || (/uniqlo/i.test([name,description,...images].join(' ')) ? 'UNIQLO' : '');
-  return {id,uniqlo:row.uniqlo??null,title_uz:name,title_ru:name,price:is_sale?discount:original,original_price:original,is_sale,discount_percent:is_sale?Math.floor((Math.round(original*100)-Math.round(discount*100))*100/Math.round(original*100)):0,original_price_uzs:baseUzs,price_uzs:is_sale&&saleUzs!==null?saleUzs:baseUzs,category:aliases[category] || category || 'accessories',brand,image:images[0] || '',images,color_images,desc_uz:str(row.description_uz || description),desc_ru:str(row.description_ru || description),sizes:list(row.sizes),colors_uz:colors,colors_ru:colors,badge_uz:'Original Japan',badge_ru:'Original Japan',active:row.active===true};
+  const supplier=row.supplier??null;
+  const promo=!!supplier?.deal&&(!supplier.until||Date.parse(supplier.until)>now);
+  return {id,supplier,sale_end:row.sale_end??null,uniqlo:row.uniqlo??null,title_uz:name,title_ru:name,price:is_sale?discount:original,original_price:original,is_sale:is_sale||promo,discount_percent:is_sale?Math.floor((Math.round(original*100)-Math.round(discount*100))*100/Math.round(original*100)):0,original_price_uzs:baseUzs,price_uzs:is_sale&&saleUzs!==null?saleUzs:baseUzs,category:aliases[category] || category || 'accessories',brand,image:images[0] || '',images,color_images,desc_uz:str(row.description_uz || description),desc_ru:str(row.description_ru || description),sizes:list(row.sizes),colors_uz:colors,colors_ru:colors,badge_uz:'Original Japan',badge_ru:'Original Japan',active:row.active===true};
 }
 export function json(body,status=200) {
   return new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','X-Robots-Tag':'noindex, nofollow'}});
@@ -49,6 +51,17 @@ export async function catalog(request, key, fetcher = fetch) {
   if (request.method !== 'GET') return json({detail:'Method not allowed'},405);
   if (path === '/api/rate') return ratePreview(fetcher);
   if (path === '/api/health') return json({ok:true,environment:'production',storefront:'burando-japan',version:2});
+  const gallery=path.match(/^\/api\/gallery\/(BD-\d{6,12})$/);
+  if(gallery && /^sb_publishable_[a-zA-Z0-9_-]+$/.test(key)){
+    const u=new URL('/rest/v1/product_gallery',PROJECT);
+    u.search=new URLSearchParams({select:'photos,choices',code:'eq.'+gallery[1],limit:'1'});
+    try{
+      const r=await fetcher(u.href,{method:'GET',redirect:'error',headers:{apikey:key,accept:'application/json'},signal:AbortSignal.timeout(6500)});
+      if(!r.ok)throw Error();
+      const [row]=await r.json();
+      return row?json({photos:row.photos,choices:row.choices}):json({detail:'Not found'},404);
+    }catch{return json({detail:'No gallery'},503);}
+  }
   const photoRequest=path.match(/^\/api\/uniqlo\/(BD-\d{6})$/);
   if (!photoRequest && path !== '/api/products' && path !== '/api/photo-index') return json({detail:'Not found'},404);
   if (!/^sb_publishable_[a-zA-Z0-9_-]+$/.test(key)) return json({detail:'Catalog unavailable'},503);
@@ -80,7 +93,7 @@ export async function catalog(request, key, fetcher = fetch) {
       url.searchParams.set('id','lt.'+last);
     }
     const now = Date.now();
-    return json(rows.filter(row=>row.active===true).map(row=>normalizeProduct(row,now)));
+    return json(rows.filter(row=>row.active===true&&!(row.supplier?.deal && row.sale_price==null && Date.parse(row.supplier.until)<=now)).map(row=>normalizeProduct(row,now)));
   } catch {
     return json({detail:'Catalog temporarily unavailable'},503);
   } finally {

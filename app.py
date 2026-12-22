@@ -51,6 +51,13 @@ def category_slug(value):
     return aliases.get(value, value or "accessories")
 
 
+def supplier_expired(row):
+    from datetime import datetime, timezone
+    source = row.get("supplier") or {}
+    return bool(source.get('deal') and source.get('until') and
+                datetime.fromisoformat(source["until"].replace('Z','+00:00')) <= datetime.now(timezone.utc))
+
+
 def normalize_product(row):
     prices = sale_price(row)
     prices.update(manual_uzs(row, prices['is_sale']))
@@ -66,7 +73,10 @@ def normalize_product(row):
     description_ru = str(row.get("description_ru") or description)
     brand = str(row.get("brand") or "").strip()
     if not brand and "uniqlo" in f"{name} {description} {' '.join(images)}".lower(): brand = "UNIQLO"
-    return {"id":code,"uniqlo":row.get("uniqlo"),"title_uz":name,"title_ru":name,**prices,"category":category_slug(row.get("category")),"brand":brand,"image":images[0] if images else "","images":images,"color_images":color_images,"desc_uz":description_uz,"desc_ru":description_ru,"sizes":sizes,"colors_uz":colors,"colors_ru":colors,"badge_uz":"Original Japan","badge_ru":"Original Japan","active":bool(row.get("active", True))}
+    supplier = row.get("supplier") or {}
+    if supplier.get('deal') and not supplier_expired(row):
+        prices["is_sale"]=True
+    return {"id":code,"supplier":supplier,"sale_end":row.get("sale_end"),"uniqlo":row.get("uniqlo"),"title_uz":name,"title_ru":name,**prices,"category":category_slug(row.get("category")),"brand":brand,"image":images[0] if images else "","images":images,"color_images":color_images,"desc_uz":description_uz,"desc_ru":description_ru,"sizes":sizes,"colors_uz":colors,"colors_ru":colors,"badge_uz":"Original Japan","badge_ru":"Original Japan","active":bool(row.get("active", True))}
 
 
 def sb_headers(write=False, prefer=""):
@@ -105,7 +115,7 @@ async def load_products():
     try:
         async with httpx.AsyncClient(timeout=15) as client:
             rows = await product_pages(client)
-        return [normalize_product(row) for row in rows]
+        return [normalize_product(row) for row in rows if row.get("sale_price") is not None or not supplier_expired(row)]
     except Exception as exc:
         raise HTTPException(503,"Catalog temporarily unavailable") from None
 
@@ -131,6 +141,22 @@ async def home(): return FileResponse(BASE / "static/index.html")
 
 @app.get("/api/products")
 async def get_products(): return await load_products()
+
+
+@app.get("/api/gallery/{code}")
+async def product_gallery(code: str):
+    import re
+    if not re.fullmatch(r"BD-[0-9]{6,12}",code):
+        raise HTTPException(404,"No gallery")
+    async with httpx.AsyncClient(timeout=10) as client:
+        response=await client.get(SUPABASE_URL+'/rest/v1/product_gallery',headers=sb_headers(False),
+            params={'select':'photos,choices','code':'eq.'+code,'limit':'1'})
+    if not response.is_success:
+        raise HTTPException(503,"Gallery unavailable")
+    rows=response.json()
+    if not rows:
+        raise HTTPException(404,"No gallery")
+    return rows[0]
 
 
 @app.get("/api/my-orders")
@@ -174,6 +200,11 @@ def require_admin_key(key: str):
     if not ADMIN_KEY: raise HTTPException(503, "ADMIN_API_KEY is not configured")
     if not hmac.compare_digest(key, ADMIN_KEY): raise HTTPException(401, "Admin authorization required")
     require_db()
+
+@app.get("/admin-worker.js", include_in_schema=False)
+async def admin_worker():
+    return FileResponse(BASE / "static/admin-sw.js",media_type="text/javascript",
+                        headers={"Cache-Control":"no-cache","Service-Worker-Allowed":"/admin"})
 
 @app.get("/admin")
 async def admin_page():

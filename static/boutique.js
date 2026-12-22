@@ -132,12 +132,12 @@
     let count=0;
     function next(){
       const page=items.slice(count,count+12);
-      for(const p of page)list.append(productCard(p,p.is_sale?p.original_price:null));
+      for(const p of page)list.append(productCard(p,p.is_sale&&p.discount_percent?p.original_price:null));
       count+=page.length;more.hidden=count>=items.length;
     }
     body.append(el('p',delivery(),'b-caption'),list,more);next();
   }
-  function promotions(){return products.filter(p=>p.is_sale&&+p.original_price>+p.price&&+p.price>0);}
+  function promotions(){return products.filter(p=>p.is_sale&&(+p.original_price>+p.price||p.supplier?.deal)&&+p.price>0);}
   function weeklyPick(){
     const wk=Math.floor((Date.now()+5*3600000+3*86400000)/604800000);
     const pool=products.filter(p=>['oncloud','shoes'].includes(p.category)).sort((a,b)=>a.id.localeCompare(b.id));
@@ -146,7 +146,7 @@
   function offers(body){
     const active=promotions(),chosen=weeklyPick();
     body.append(el('h3',T('Hafta tanlovi','Выбор недели')));
-    if(chosen)body.append(productCard(chosen,chosen.is_sale?chosen.original_price:null));
+    if(chosen)body.append(productCard(chosen,chosen.is_sale&&chosen.discount_percent?chosen.original_price:null));
     body.append(el('h3',T('Amaldagi chegirmalar','Действующие скидки')));
     for(const p of active)body.append(productCard(p,p.original_price));
     if(!active.length)body.append(el('p',T('Hozir katalogda chegirma yo‘q.','Сейчас в каталоге нет скидок.')));

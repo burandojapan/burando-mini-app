@@ -649,8 +649,9 @@ renderProducts = function () {
     if (p.is_sale) {
       const badge = document.createElement("span");
       badge.className = "v7-sale";
-      badge.textContent = "−" + p.discount_percent + "%" + (p.price_uzs!=null?' USD':'');
+      badge.textContent = p.discount_percent ? "−" + p.discount_percent + "%" + (p.price_uzs!=null?' USD':'') : "SALE";
       card.querySelector(".product-image-wrap").append(badge);
+      if(!p.discount_percent)return;
       const old = document.createElement("del");
       old.textContent = money(p.original_price);
       card.querySelector(".product-price").append(" ", old);

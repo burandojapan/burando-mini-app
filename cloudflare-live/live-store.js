@@ -42,7 +42,7 @@
     '/api/telegram-link/status','/api/telegram-link/revoke',
     '/api/telegram-link/preview','/api/telegram-link/confirm']);
   function allowed(method,path) {
-    if (method==='GET') return get.has(path) || /^\/api\/uniqlo\/BD-\d{6}$/.test(path) || /^\/api\/orders\/[a-zA-Z0-9_-]+(?:\/receipt)?$/.test(path);
+    if (method==='GET') return get.has(path) || /^\/api\/(?:uniqlo|gallery)\/BD-\d{6,12}$/.test(path) || /^\/api\/orders\/[a-zA-Z0-9_-]+(?:\/receipt)?$/.test(path);
     if (method==='POST') return post.has(path) || /^\/api\/orders\/[a-zA-Z0-9_-]+\/(?:access|receipt|review)$/.test(path);
     return false;
   }
@@ -88,7 +88,7 @@
     if(url.origin!==location.origin || !url.pathname.startsWith('/api/')) return rawFetch(input,init);
     const method=(init.method||'GET').toUpperCase();
     if(location.origin!==origin || !allowed(method,url.pathname)) throw Error('Unsupported storefront request');
-    if (method==='GET' && (url.pathname==='/api/photo-index'||url.pathname.startsWith('/api/uniqlo/'))) return rawFetch(url.pathname,{...options,signal:init.signal});
+    if (method==='GET' && (url.pathname==='/api/photo-index'||url.pathname.startsWith('/api/uniqlo/')||url.pathname.startsWith('/api/gallery/'))) return rawFetch(url.pathname,{...options,signal:init.signal});
     if (url.pathname==='/api/rate' && method==='GET') {
       try {
         const r=await rawFetch('/api/rate',{...options,signal:AbortSignal.timeout(5500)});

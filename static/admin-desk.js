@@ -33,7 +33,7 @@
   const inbox=node('dialog','desk-inbox');inbox.setAttribute('aria-label','Xabarlar');
   inbox.innerHTML='<header><h2>Xabarlar</h2><button type="button" aria-label="Yopish" id="deskClose">×</button></header>'+
     '<div class="desk-tools"><button id="deskToggle" type="button"></button><button id="testTone" type="button">Ovozni sinash</button></div>'+
-    '<p class="desk-note">Panel ochiq bo‘lsa, yangi xabarda signal chalinadi. Panel yopilganda buyurtma xabarlari uchun Telegram botining ovozini yoqing.</p>'+
+    '<p class="desk-note">Panel ochiq bo‘lsa, yangi xabarda signal chalinadi. Telegram botida ham xabarlar ovozini yoqing.</p>'+
     '<div id="deskSoundNote" role="status"></div><div class="desk-tools"><b id="deskUnread"></b><button id="deskMark" type="button">Hammasini o‘qidim</button></div>'+
     '<div id="deskFeed"></div>';
   document.body.append(inbox);
@@ -60,17 +60,17 @@
       b.setAttribute('aria-pressed',String(active));
     }
   }
-  function tone() {
+  function tone(kind) {
     if (!canSound()) return;
     try {
       const now=ctx.currentTime;
-      [784,1046.5].forEach((hz,i)=>{
-        const wave=ctx.createOscillator(), vol=ctx.createGain(), at=now+0.15*i;
+      (kind==='feedback'?[1046.5,783.99]:[783.99,1046.5]).forEach((hz,i)=>{
+        const wave=ctx.createOscillator(), vol=ctx.createGain(), at=now+0.27*i;
         wave.type='sine';wave.frequency.value=hz;
         vol.gain.setValueAtTime(0.0001,at);
-        vol.gain.exponentialRampToValueAtTime(0.17,at+0.015);
-        vol.gain.exponentialRampToValueAtTime(0.0001,at+0.48);
-        wave.connect(vol);vol.connect(ctx.destination);wave.start(at);wave.stop(at+0.5);
+        vol.gain.exponentialRampToValueAtTime(0.31,at+0.02);
+        vol.gain.exponentialRampToValueAtTime(0.0001,at+0.78);
+        wave.connect(vol);vol.connect(ctx.destination);wave.start(at);wave.stop(at+0.8);
       });
     } catch { $('deskSoundNote').textContent='Signalni ijro etib bo‘lmadi.'; }
   }
@@ -149,7 +149,15 @@
     alert.replaceChildren(node('strong',null,latest.title),node('span',null,latest.code+(batch.length>1?' · +'+(batch.length-1):'')),node('b',null,'→'));
     alert.onclick=()=>openEvent(latest);alert.hidden=false;
     hideTimer=setTimeout(()=>{alert.hidden=true;},10500);
-    tone();
+    tone(latest.kind);
+    if(canSound() && window.speechSynthesis && window.SpeechSynthesisUtterance) {
+      const text={order:'Yangi buyurtma',feedback:'Yangi izoh',receipt:'Yangi chek'}[latest.kind];
+      const voice=window.speechSynthesis.getVoices().find(v=>v.localService && /^uz[-_]/i.test(v.lang));
+      if(text && voice){
+        const say=new SpeechSynthesisUtterance(text);say.lang=voice.lang;say.voice=voice;
+        window.speechSynthesis.speak(say);
+      }
+    }
   }
   function connection(label,ok) {
     $('deskConnection').textContent=label;
@@ -196,7 +204,7 @@
     }finally{
       if(run===session){
         pending=false;
-        if(!document.hidden)timer=setTimeout(poll,Math.min(60000,12000*2**Math.min(3,failures)));
+        if(!document.hidden)timer=setTimeout(poll,Math.min(60000,6000*2**Math.min(3,failures)));
       }
     }
   }
@@ -211,10 +219,24 @@
   });
   const followLink=()=>{
     if (!live) return;
+    if(['#inbox','#feedback'].includes(location.hash)){
+      if(location.hash==='#feedback' && $('reviewQueueFold')){
+        if(!switchTab('overview'))return;
+        $('reviewQueueFold').open=true;
+        document.dispatchEvent(new CustomEvent('burando:feedback',{detail:''}));
+      }else if(!inbox.open)bell.click();
+      history.replaceState(null,'',location.pathname);
+      return;
+    }
     const code=new URLSearchParams(location.hash.slice(1)).get('order');
     if (code && /^BR-[a-z0-9_-]{1,57}$/i.test(code) && desk.openOrder(code))history.replaceState(null,'',location.pathname);
   };
   window.addEventListener('hashchange',followLink);
+  navigator.serviceWorker?.addEventListener('message',evt=>{
+    if(live && ['#inbox','#feedback'].includes(evt.data?.burandoInbox)){
+      location.hash=evt.data.burandoInbox;
+    }
+  });
   document.addEventListener('burando:session',()=>{
     ++session;live=true;pending=false;bell.hidden=false;
     soundButtons();followLink();poll();

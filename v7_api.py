@@ -231,6 +231,11 @@ def install(app, ns):
                 p["colors_uz"] and item.color not in p["colors_uz"]
             ):
                 raise HTTPException(400, "Invalid product variant")
+            matrix=(p.get("supplier") or {}).get("matrix")
+            if matrix and item.size not in matrix.get(item.color, []):
+                raise HTTPException(409, "Size unavailable in this color")
+            if p.get("supplier") and ns.supplier_expired(p) and p.get('sale_end') is None:
+                raise HTTPException(409, "Offer expired; refresh catalog")
             price = amount(p["price"])
             if amount(item.price) != price:
                 raise HTTPException(409, "Price changed; refresh catalog")

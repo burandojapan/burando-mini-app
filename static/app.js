@@ -472,7 +472,7 @@ function updatePhotoCount() {
   const label = $("#detailPhotoCount");
   if (!label) return;
   const n=detailProduct?.images?.length||0;
-  label.hidden=!detailProduct?.uniqlo||n<2;
+  label.hidden=n<2;
   label.textContent=label.hidden?"":(detailImageIndex+1)+" / "+n;
   const strip=$("#detailThumbs"), chosen=strip?.querySelector?.(".active");
   if(chosen && strip.clientWidth)strip.scrollLeft=chosen.offsetLeft-strip.offsetLeft-(strip.clientWidth-chosen.offsetWidth)/2;
@@ -578,7 +578,7 @@ function renderProductPhotos() {
   const imgs = detailProduct.images?.length ? detailProduct.images : [detailProduct.image];
   $("#detailThumbs").innerHTML = imgs.map((img, i) => `
     <button type="button" class="detail-thumb ${i === detailImageIndex ? "active" : ""}" data-detail-image="${i}" aria-label="${lang==='ru'?'Фото':'Rasm'} ${i+1}" aria-pressed="${i === detailImageIndex}">
-      <img decoding="async" referrerpolicy="no-referrer" src="${escAttr(img)}" alt="">
+      <img loading="lazy" decoding="async" referrerpolicy="no-referrer" src="${escAttr(img)}" alt="">
     </button>
   `).join("");
 
@@ -605,6 +605,13 @@ function renderProductDetail() {
   renderProductPhotos();
   showSupplierLink(detailProduct);
   renderSourceDetails();
+  const offer=$('#sourceDeal');
+  if(offer){
+    offer.hidden=!detailProduct.is_sale;
+    offer.textContent=dealLabel(detailProduct)+(detailProduct.is_sale&&!detailProduct.discount_percent?(lang==='ru'?' · Прежняя цена не указана':' · Eski narx ko‘rsatilmagan'):'');
+  }
+  $('#sourceChoices').hidden=true;
+  refreshOfficialPhotos(detailProduct);
   loadProductGallery(detailProduct);
 
   const sizes = detailProduct.sizes || [];
@@ -623,6 +630,7 @@ function renderProductDetail() {
       ${esc(window.BurandoShop?.color(color) || color)}
     </button>
   `).join("");
+  variantState();
   updateColorPhotoNote();
 }
 
@@ -646,6 +654,8 @@ function selectDetailImage(index) {
 
 function selectSize(size) {
   if(!detailProduct?.sizes?.includes(size))return;
+  const valid=detailProduct.supplier?.matrix?.[colors(detailProduct)[detailColorIndex]];
+  if(Array.isArray(valid)&&!valid.includes(size))return;
   detailSize = size;
   $("#selectedSizeText").textContent = size;
   document.querySelectorAll("#sizeOptions .variant-btn").forEach(el => {
@@ -659,6 +669,8 @@ function selectColor(index) {
   const list = colors(detailProduct);
   if (!list[index]) return;
   detailColorIndex = index;
+  variantState();
+  presentAlternatives(detailProduct);
   $("#selectedColorText").textContent = list[index] || "";
   document.querySelectorAll("#colorOptions .variant-btn").forEach((el, i) => {el.classList.toggle("active", i === index);el.setAttribute('aria-pressed',String(i===index));});
   const photo = detailProduct.color_images?.[list[index]];
@@ -679,6 +691,9 @@ function closeProduct() {
 function addDetailToCart() {
   if (!detailProduct) return;
   if (window.BurandoShop && !window.BurandoShop.check()) return;
+  const chosen=colors(detailProduct)[detailColorIndex];
+  const valid=detailProduct.supplier?.matrix?.[chosen];
+  if(Array.isArray(valid)&&!valid.includes(detailSize))return showToast(T[lang].selectSize);
   if (!window.BurandoShop && detailProduct.sizes?.length && !detailSize) return showToast(T[lang].selectSize);
   if (!window.BurandoShop && colors(detailProduct).length && !colors(detailProduct)[detailColorIndex]) return showToast(T[lang].selectColor);
   const color = colors(detailProduct)[detailColorIndex] || "";
@@ -959,4 +974,112 @@ if (document.currentScript?.defer && document.readyState !== 'complete') {
   document.addEventListener('DOMContentLoaded', load, {once:true});
 } else {
   load();
+}
+
+// Galleries stay out of the grid JSON. Changing the photo must not change the basket variant.
+const officialLoads=new WeakMap();
+const trustedMedia=/^https:\/\/(?:images\.ctfassets\.net|asics\.scene7\.com|static\.nike\.com|assets\.adidas\.com|image\.uniqlo\.com)\//;
+function imageKey(url) {
+  const path=String(url).split('?')[0];
+  if(path.includes('assets.adidas.com/'))return path.split('/').slice(-2).join('/');
+  if(path.includes('static.nike.com/'))return path.split('/').slice(-2).join('/');
+  return path;
+}
+function dealLabel(p) {
+  if(!p?.is_sale)return '';
+  const end=p.supplier?.until||p.sale_end;
+  if(!end||!Number.isFinite(Date.parse(end)))return lang==='ru'?'Срок акции не указан':'Aksiya muddati ko‘rsatilmagan';
+  const fmt=new Intl.DateTimeFormat('ru-RU',{timeZone:'Asia/Tokyo',hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit',year:'numeric'});
+  return (lang==='ru'?'До ':'')+fmt.format(new Date(end))+(lang==='ru'?' по Токио':' gacha · Tokio');
+}
+function variantState() {
+  const p=detailProduct;if(!p)return;
+  const selected=colors(p)[detailColorIndex],list=p.supplier?.matrix?.[selected];
+  const sizes=Array.isArray(list)?list:p.sizes||[];
+  if(detailSize&&!sizes.includes(detailSize)){
+    detailSize='';$('#selectedSizeText').textContent=T[lang].selectSize;
+  }
+  for(const b of document.querySelectorAll('#sizeOptions [data-detail-size]')){
+    b.disabled=!sizes.includes(b.dataset.detailSize);
+    const on=b.dataset.detailSize===detailSize;
+    b.classList.toggle('active',on);
+    b.setAttribute('aria-pressed',String(on));
+  }
+}
+function presentAlternatives(p) {
+  const block=$('#sourceChoices');if(!block || detailProduct!==p)return;
+  block.replaceChildren();block.hidden=true;
+  if(!p.variants?.length)return;
+  const ru=lang==='ru';
+  const title=document.createElement('h4');
+  title.textContent=ru?'Другие цвета в Японии':'Yaponiyadagi boshqa ranglar';
+  const row=document.createElement('div');row.className='source-strip';
+  const info=document.createElement('div');info.className='source-choice-info';info.setAttribute('role','status');
+  info.textContent=ru?'Нажмите на цвет, чтобы посмотреть фото и наличие.':'Rasm va mavjudligini ko‘rish uchun rangni bosing.';
+  for(const choice of p.variants){
+    const b=document.createElement('button');b.type='button';b.className='source-chip';
+    const photo=document.createElement('img');photo.src=choice.image;photo.loading='lazy';photo.alt='';photo.referrerPolicy='no-referrer';
+    const label=document.createElement('span');label.textContent=choice.name;
+    b.title=choice.name;
+    b.append(photo,label);b.setAttribute('aria-pressed','false');
+    b.onclick=()=>{
+      for(const chip of row.children)chip.setAttribute('aria-pressed',String(chip===b));
+      info.replaceChildren();
+      const label=document.createElement('b');label.textContent=choice.name+(choice.sku?' · '+choice.sku:'');
+      const msg=document.createElement('span');
+      msg.textContent=choice.out?(ru?'Этого цвета сейчас нет в наличии.':'Bu rang hozir sotuvda yo‘q.'):(ru?'Цену и размер этого цвета нужно уточнить.':'Bu rangning narxi va razmerini aniqlashtirish kerak.');
+      const show=document.createElement('button');show.type='button';show.textContent=ru?'Увеличить фото':'Rasmni kattalashtirish';
+      show.onclick=()=>{const i=p.images.indexOf(choice.image);if(i>=0){selectDetailImage(i);$('#detailMainImage').click();}};
+      info.append(label,msg,show);
+      if(!choice.out){
+        const ask=document.createElement('a');
+        const text=(ru?'Здравствуйте! Уточните, пожалуйста, цену и размеры.':'Salom! Shu rangning narxi va razmerlarini bilmoqchiman.')+'\n'+p.id+' · '+p.title_uz+' · '+choice.name+' '+(choice.sku||'')+'\nhttps://burando-japan.pages.dev/?product='+p.id;
+        ask.href='https://t.me/burando_admin?text='+encodeURIComponent(text);
+        ask.rel='noopener noreferrer';ask.target='_blank';ask.textContent=ru?'Спросить в Telegram':'Telegram’da so‘rash';info.append(ask);
+      }
+      const i=p.images.indexOf(choice.image);if(i>=0)selectDetailImage(i);
+      // Preview-only variants cannot silently inherit a different colour's price or sizes.
+      if(colors(p).length){
+        detailColorIndex=-1;$('#selectedColorText').textContent=T[lang].selectColor;
+        for(const c of document.querySelectorAll('#colorOptions [data-detail-color]')){c.classList.remove('active');c.setAttribute('aria-pressed','false');}
+        variantState();updateColorPhotoNote();
+      }
+    };
+    row.append(b);
+  }
+  block.append(title,row,info);block.hidden=false;
+}
+async function refreshOfficialPhotos(p) {
+  if(!p?.supplier||!/^BD-\d{6,12}$/.test(p.id))return;
+  if(officialLoads.has(p)){presentAlternatives(p);return;}
+  officialLoads.set(p,true);
+  try{
+    const res=await fetch('/api/gallery/'+p.id,{credentials:'omit',signal:AbortSignal.timeout(10000)});
+    if(!res.ok)throw Error();
+    const obj=await res.json();
+    if(!Array.isArray(obj.photos)||!Array.isArray(obj.choices))throw Error();
+    const unique=new Map(p.images.map(image=>[imageKey(image),image]));
+    const add=url=>{
+      if(typeof url!=='string'||!trustedMedia.test(url))return '';
+      const key=imageKey(url);
+      if(!unique.has(key)){unique.set(key,url);p.images.push(url);}
+      return unique.get(key);
+    };
+    for(const src of obj.photos)add(src);
+    const included=new Set(colors(p).map(c=>c.toLowerCase().replace(/\s+/g,'')));
+    p.variants=[];
+    for(const item of obj.choices){
+      if(!item||!item.name||!trustedMedia.test(item.image))continue;
+      const image=add(item.image), key=item.name.toLowerCase().replace(/\s+/g,'');
+      if(image&&!included.has(key)){p.variants.push({...item,image});included.add(key);}
+    }
+    if(detailProduct===p){renderProductPhotos();presentAlternatives(p);}
+  }catch{
+    officialLoads.delete(p);
+    if(detailProduct===p){
+      const note=$('#photoLoading');if(!note)return;
+      note.hidden=false;
+      note.textContent=lang==='ru'?'Не все фото загрузились. Откройте товар ещё раз.':'Hamma rasm yuklanmadi. Mahsulotni qayta ochib ko‘ring.';
+    }
+  }
 }

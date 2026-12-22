@@ -8,6 +8,7 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timezone, timedelta
 
 import httpx
+from admin_alerts import install_push
 from fastapi import Header, HTTPException
 from pydantic import BaseModel, Field
 
@@ -19,7 +20,9 @@ def panel_event(row):
     lines = str(row.get("message") or "").splitlines()
     match = re.fullmatch(r"BURANDO · ([A-Za-z0-9_-]{3,60})", lines[0]) if lines else None
     label = lines[1].split(".")[0][:90] if len(lines) > 1 and match else ""
-    if label.startswith(("Buyurtma yaratildi", "Заказ создан")):
+    if label.startswith('Yangi izoh · '):
+        kind,label='feedback','Yangi izoh'
+    elif label.startswith(("Buyurtma yaratildi", "Заказ создан")):
         kind, label = "order", "Yangi buyurtma"
     elif label.startswith(("Chek olindi", "Chek tekshiruvga yuborildi", "Чек отправлен")):
         kind, label = "receipt", "Yangi chek"
@@ -66,6 +69,7 @@ def install(app, ns):
         response.raise_for_status()
         return response.json() if response.content else None
 
+    push_device = install_push(app, ns, rest)
     async def telegram(method, payload):
         if not ns.BOT_TOKEN:
             raise HTTPException(503, 'Telegram bot serverda sozlanmagan')
@@ -130,7 +134,11 @@ def install(app, ns):
                         patch = {'status':'blocked','last_error':'Recipient not authorized','lease_until':None}
                     else:
                         message = item['message']
-                        if item['audience']=='admin' and order:
+                        event=panel_event(item)
+                        review=event['kind']=='feedback' and item['audience']=='admin'
+                        if review:
+                            message='💬 '+chr(10).join(message.splitlines()[:2])
+                        if item['audience']=='admin' and order and not review:
                             message += '\n\n'+'\n'.join(str(order.get(k) or '') for k in ['customer_name','phone','backup_phone','address','comment','telegram_username'])
                             products = await rest('GET','order_items',params={'order_id':'eq.'+str(item['order_id']),
                                 'select':'product_code,title,qty,size,color,line_total,line_total_uzs'})
@@ -142,12 +150,21 @@ def install(app, ns):
                             outgoing = {'chat_id':target,'text':message[:4000], 'disable_web_page_preview':True}
                             if item['audience'] == 'admin':
                                 outgoing['disable_notification'] = False
-                                code = panel_event(item)['code']
-                                if code and ns.ENVIRONMENT.name == 'production':
+                                code = event['code']
+                                if review and ns.ENVIRONMENT.name == 'production':
+                                    outgoing['reply_markup']={'inline_keyboard':[[{
+                                        'text':'Izohlarni ochish','url':'https://burando-mini-app.onrender.com/admin#feedback'
+                                    }]]}
+                                elif code and ns.ENVIRONMENT.name == 'production':
                                     outgoing['reply_markup'] = {'inline_keyboard': [[{
                                         'text': 'Buyurtmani ochish',
                                         'url': 'https://burando-mini-app.onrender.com/admin#order=' + code
                                     }]]}
+                            if item['audience']=='admin' and item.get('attempts')==1 and getattr(ns,'SUPABASE_SERVICE_KEY',None):
+                                try:
+                                    await asyncio.wait_for(push_device(event['kind'],item['id']),timeout=7)
+                                except asyncio.TimeoutError:
+                                    pass
                             await telegram('sendMessage', outgoing)
                             patch = {'status':'sent','last_error':'','lease_until':None}
                         else:
@@ -174,7 +191,7 @@ def install(app, ns):
             return_exceptions=True)
         if isinstance(records, BaseException):
             raise HTTPException(503, 'Buyurtma xabarlarini yuklab bo‘lmadi')
-        events = [panel_event(row) for row in records or []]
+        events = [e for e in map(panel_event,records or []) if e['kind']!='feedback']
         partial = isinstance(reviews, BaseException)
         if not partial:
             events.extend({'id': 'r' + str(row['id']), 'kind': 'feedback', 'code': row['sku'],
@@ -242,7 +259,7 @@ def install(app, ns):
                 await dispatch()
             except Exception:
                 log.warning('Notification service unavailable; retry scheduled')
-            await asyncio.sleep(15)
+            await asyncio.sleep(7)
 
     previous_lifespan = app.router.lifespan_context
     @asynccontextmanager

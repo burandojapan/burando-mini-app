@@ -32,11 +32,17 @@
           heading.textContent=name.slice(prefix.length).trim();
       }
       const variants=[];
+      card.classList.toggle('tall-photo',!!p.uniqlo || p.brand==='Nike');
+      if(p.is_sale){
+        const until=document.createElement('small');until.className='price-end';
+        until.textContent=dealLabel(p);body.querySelector('.product-price').after(until);
+      }
       if(p.uniqlo?.who)variants.push(uqLabel(uqAudience[p.uniqlo.who]));
       if(p.uniqlo?.limited)variants.push(text('Ayrim variantlar','Отдельные варианты'));
       if(p.sizes?.length)variants.push(text(`${p.sizes.length} ta razmer`,ruCount(p.sizes.length,'размер','размера','размеров')));
       const colors=p['colors_'+document.documentElement.lang]||p.colors_uz||[];
       if(colors.length)variants.push(text(`${colors.length} ta rang`,ruCount(colors.length,'цвет','цвета','цветов')));
+      if(p.supplier?.variants)variants.push('+'+p.supplier.variants+text(' ta boshqa rang',' др. цветов'));
       if(variants.length){const line=document.createElement('span');line.className='product-variants';line.textContent=variants.join(' · ');body.append(line);}
       card.querySelector('.add-btn').textContent=text('Ko‘rish','Подробнее')+' →';
       const img=card.querySelector('.product-image-wrap>img');img.decoding='async';
@@ -49,7 +55,7 @@
   renderProductDetail=function(){
     detail();if(!detailProduct)return;
     $('.detail-sale-info')?.remove();$('.market-note')?.remove();
-    if(detailProduct.is_sale){const sale=document.createElement('div');sale.className='detail-sale-info';const original=document.createElement('del');original.textContent=money(detailProduct.original_price);sale.append(original,document.createTextNode('−'+detailProduct.discount_percent+'%'));$('#detailPrice').after(sale);}
+    if(detailProduct.is_sale&&detailProduct.discount_percent){const sale=document.createElement('div');sale.className='detail-sale-info';const original=document.createElement('del');original.textContent=money(detailProduct.original_price);sale.append(original,document.createTextNode('−'+detailProduct.discount_percent+'%'));$('#detailPrice').after(sale);}
     window.BurandoShop?.detail();
   };
 })();

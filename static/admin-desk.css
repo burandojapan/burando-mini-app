@@ -102,3 +102,8 @@ body [hidden]{display:none!important}
   .admin-filters>*{min-width:0}
   .admin-filters select,.admin-filters input{min-width:0;max-width:100%}
 }
+
+.phone-alerts{border:1px solid #d5e2e9;background:#f5f9fc;border-radius:14px;padding:12px;margin:12px 0}
+.phone-alerts #phonePush{min-height:46px;width:100%;background:#17334b;color:white;border-radius:10px;border:0;font-weight:700;font-size:14px}
+#phoneHelp{font-size:13px;line-height:1.5;color:#455e72;margin:8px 0 0}
+.desk-inbox{max-height:calc(90dvh - env(safe-area-inset-top));overflow-y:auto}

@@ -1678,7 +1678,7 @@ document.addEventListener(
     ) {
       navigator.serviceWorker
         .register(
-          "/static/admin-sw.js"
+          "/admin-worker.js", {scope:"/admin"}
         )
         .catch(error => {
           console.warn(

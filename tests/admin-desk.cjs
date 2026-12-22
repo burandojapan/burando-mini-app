@@ -55,6 +55,11 @@ const ask=async q=>{$('deskQuestion').value=q;$('deskAi').querySelector('form').
   $('deskBell').click();$('testTone').click();await tick();assert.equal(sounds.length,4);
   $('deskClose').click();error=true;await refresh();assert.match($('deskConnection').textContent,/Qayta/);
   error=false;await refresh();assert.equal(sounds.length,4,'no duplicate on reconnect');
+  events.unshift({id:'r5',code:'BD-000455',kind:'feedback',title:'Yangi izoh',at:now});
+  await refresh();assert.equal(sounds.length,6);assert.match($('deskAlert').textContent,/Yangi izoh/);
+  events.unshift({id:'o9',code,kind:'order',title:'Yangi buyurtma',at:now});
+  await refresh();assert.equal(sounds.length,8);assert.match($('deskAlert').textContent,/Yangi buyurtma/);
+  await refresh();assert.equal(sounds.length,8);
   assert.match(await ask('Qaysi cheklar tekshiruvda?'),/1 ta chek/);
   assert.match(await ask('Bugungi savdo'),/\$33.00/);
   assert.match(await ask('7 kunlik savdo qancha?'),/\$100.00/);

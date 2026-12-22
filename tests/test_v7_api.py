@@ -322,3 +322,11 @@ def test_admin_session_does_not_fetch_full_catalog(client):
     assert response.json() == {'ok': True}
     assert 'no-store' in response.headers['cache-control']
     assert not calls
+
+def test_wrong_colour_size_combination(client,monkeypatch):
+    c,calls=client
+    original=store.normalize_product
+    monkeypatch.setattr(store,'normalize_product',lambda row:{**original(row),'supplier':{'matrix':{'Other':['45']}}})
+    r=c.post('/api/order',json=checkout())
+    assert r.status_code==409 and 'Size unavailable' in r.text
+    assert not any(u.endswith('/rpc/burando_create_order') for _,u,_ in calls)

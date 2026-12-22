@@ -103,3 +103,25 @@ def test_admin_shortcut_excludes_customer_credentials(monkeypatch):
     assert sends[0]['disable_notification'] is False
     assert sends[0]['reply_markup']['inline_keyboard'][0][0]['url'] == 'https://burando-mini-app.onrender.com/admin#order=BR-261221-DEADBEEF'
     assert 'reply_markup' not in sends[1]
+
+
+def test_review_admin_only_and_no_contact_details(monkeypatch):
+    c, cfg, queue, sends, *_ = make_client(monkeypatch, production=True)
+    row=item(2, 'admin')
+    row['message']='BURANDO · BR-261221-TEST\nYangi izoh · BD-000455 · 5/5\nprivate-review-id'
+    queue.append(row)
+    response=c.post('/api/admin/notifications/dispatch',headers={'X-Admin-Key':'test-key'})
+    assert response.json()['processed']==1
+    assert sends[0]['disable_notification'] is False
+    assert 'Yangi izoh' in sends[0]['text']
+    assert 'private-review-id' not in sends[0]['text'] and 'Synthetic' not in sends[0]['text']
+    assert sends[0]['reply_markup']['inline_keyboard'][0][0]['url'].endswith('/admin#feedback')
+
+
+def test_push_is_private_and_limited_to_push_services(monkeypatch):
+    c,*_ = make_client(monkeypatch, production=True)
+    assert c.get('/api/admin/alerts/key').status_code==401
+    payload={'endpoint':'https://example.com/push/sample1234567','keys':{'auth':'a'*22,'p256dh':'b'*87}}
+    for op in ('device','remove'):
+        assert c.post('/api/admin/alerts/'+op, json=payload).status_code==401
+        assert c.post('/api/admin/alerts/'+op, headers={'X-Admin-Key':'test-key'}, json=payload).status_code==422
