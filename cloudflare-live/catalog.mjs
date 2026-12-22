@@ -55,12 +55,13 @@ export async function catalog(request, key, fetcher = fetch) {
   if(gallery && /^sb_publishable_[a-zA-Z0-9_-]+$/.test(key)){
     const u=new URL('/rest/v1/product_gallery',PROJECT);
     u.search=new URLSearchParams({select:'photos,choices',code:'eq.'+gallery[1],limit:'1'});
+    const controller=new AbortController(), timer=setTimeout(()=>controller.abort(),7500);
     try{
-      const r=await fetcher(u.href,{method:'GET',redirect:'error',headers:{apikey:key,accept:'application/json'},signal:AbortSignal.timeout(6500)});
+      const r=await fetcher(u.href,{method:'GET',redirect:'manual',headers:{apikey:key,accept:'application/json'},signal:controller.signal});
       if(!r.ok)throw Error();
       const [row]=await r.json();
       return row?json({photos:row.photos,choices:row.choices}):json({detail:'Not found'},404);
-    }catch{return json({detail:'No gallery'},503);}
+    }catch{return json({detail:'No gallery'},503);}finally{clearTimeout(timer);}
   }
   const photoRequest=path.match(/^\/api\/uniqlo\/(BD-\d{6})$/);
   if (!photoRequest && path !== '/api/products' && path !== '/api/photo-index') return json({detail:'Not found'},404);
@@ -107,7 +108,7 @@ export async function ratePreview(fetcher=fetch, now=Date.now()) {
   if(currentFx && currentFx.until>now) return json(currentFx.data);
   try {
     const res=await fetcher('https://cbu.uz/uz/arkhiv-kursov-valyut/json/USD/',{
-      redirect:'error',signal:AbortSignal.timeout(4500),cf:{cacheEverything:true,cacheTtl:900}});
+      redirect:'manual',signal:AbortSignal.timeout(4500),cf:{cacheEverything:true,cacheTtl:900}});
     if(!res.ok)throw Error();
     const row=(await res.json()).find(r=>r.Ccy==='USD');
     const rate=Number(row.Rate)/Number(row.Nominal);
@@ -178,14 +179,14 @@ export async function uniqloDetails(sku,key,fetcher) {
   const url=new URL('/rest/v1/products',PROJECT);
   url.search=new URLSearchParams({select:'uniqlo,images',active:'eq.true',code:'eq.'+sku,limit:'1'});
   try{
-    const res=await fetcher(url.href,{method:'GET',redirect:'error',signal:AbortSignal.timeout(4200),headers:{apikey:key,accept:'application/json'}});
+    const res=await fetcher(url.href,{method:'GET',redirect:'manual',signal:AbortSignal.timeout(4200),headers:{apikey:key,accept:'application/json'}});
     if(!res.ok)throw Error();
     const [row]=await res.json();
     const ref=row?.uniqlo?.ref;
     if(!jpRef.test(ref))return json({detail:'Not found'},404);
     const color=list(row.images)[0]?.match(/\/item\/(?:jp)?goods_(\d{2})_/)?.[1];
     const source='https://www.uniqlo.com/jp/ja/products/'+ref+(color?'?colorDisplayCode='+color:'');
-    const response=await fetcher(source,{method:'GET',redirect:'error',signal:AbortSignal.timeout(7800),headers:{accept:'text/html'},cf:{cacheEverything:true,cacheTtl:21600}});
+    const response=await fetcher(source,{method:'GET',redirect:'manual',signal:AbortSignal.timeout(7800),headers:{accept:'text/html'},cf:{cacheEverything:true,cacheTtl:21600}});
     if(!response.ok || !response.headers.get('content-type')?.includes('text/html') || Number(response.headers.get('content-length'))>3500000)throw Error();
     const value=publicDetails(await response.text(),ref);
     if(!value)throw Error();

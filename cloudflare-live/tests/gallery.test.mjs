@@ -24,3 +24,9 @@ test('a verified markdown without an earlier price never invents savings',()=>{
  const deal=normalizeProduct({...sample,price:70,sale_price:50},Date.parse('2026-12-22'));
  assert.equal(deal.price,50);assert.equal(deal.original_price,70);
 });
+
+test('gallery refuses redirects without forwarding headers or the redirect location', async()=>{
+ const res=await catalog(new Request(catalogUrl+'/api/gallery/BD-000454'),key,async()=>Response.redirect('https://example.org',302));
+ assert.equal(res.status,503);
+ assert.equal(res.headers.get('location'),null);
+});

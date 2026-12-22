@@ -79,6 +79,7 @@
     const matched=filters.color&&(p.colors_uz||[]).find(c=>S.match({...p,colors_uz:[c]},{color:filters.color}));
     const notes=[matched&&BurandoShop.color(matched),filters.size&&(p.category==='oncloud'&&+filters.size>33?'EU ':'')+filters.size].filter(Boolean);
     body.append(el('small',p.brand||p.id),el('b',title(p)),price);
+    if(p.is_sale)body.append(el('small',dealLabel(p),'b-deal-ends'));
     if(notes.length)body.append(el('small',notes.join(' · ')));
     b.append(photo(p),body,el('span','›','b-arrow'));return b;
   }
@@ -148,7 +149,17 @@
     body.append(el('h3',T('Hafta tanlovi','Выбор недели')));
     if(chosen)body.append(productCard(chosen,chosen.is_sale&&chosen.discount_percent?chosen.original_price:null));
     body.append(el('h3',T('Amaldagi chegirmalar','Действующие скидки')));
-    for(const p of active)body.append(productCard(p,p.original_price));
+    if(active.length){
+      const saleItems=el('div');
+      const next=()=>{
+        const page=active.slice(offset,offset+16);
+        for(const p of page)saleItems.append(productCard(p,p.discount_percent?p.original_price:null));
+        offset+=page.length;more.hidden=offset>=active.length;
+      };
+      let offset=0;
+      const more=button(T('Yana ko‘rsatish','Показать ещё'),next,'b-action b-more');
+      body.append(saleItems,more);next();
+    }
     if(!active.length)body.append(el('p',T('Hozir katalogda chegirma yo‘q.','Сейчас в каталоге нет скидок.')));
     const lower=(config.drops||[]).filter(d=>product(d.sku)&&Number(product(d.sku).price)===Number(d.current_price)&&Number(d.previous_price)>Number(d.current_price)&&!product(d.sku).is_sale);
     if(lower.length)body.append(el('h3',T('So‘nggi 14 kunda arzonlashdi','Подешевело за 14 дней')));
