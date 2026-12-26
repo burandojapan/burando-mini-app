@@ -38,7 +38,7 @@ export function normalizeProduct(row, now = Date.now()) {
   const name = str(row.name || id);
   const description = str(row.description);
   const category = str(row.category).trim().toLowerCase();
-  const brand = str(row.brand).trim() || (/uniqlo/i.test([name,description,...images].join(' ')) ? 'UNIQLO' : '');
+  const brand = ['ASICS','New Balance','UGG','GU','Salomon'].find(b=>name.startsWith(b+' ')) || str(row.brand).trim() || (/uniqlo/i.test([name,description,...images].join(' ')) ? 'UNIQLO' : '');
   const supplier=row.supplier??null;
   const promo=!!supplier?.deal&&(!supplier.until||Date.parse(supplier.until)>now);
   return {id,supplier,sale_end:row.sale_end??null,uniqlo:row.uniqlo??null,title_uz:name,title_ru:name,price:is_sale?discount:original,original_price:original,is_sale:is_sale||promo,discount_percent:is_sale?Math.floor((Math.round(original*100)-Math.round(discount*100))*100/Math.round(original*100)):0,original_price_uzs:baseUzs,price_uzs:is_sale&&saleUzs!==null?saleUzs:baseUzs,category:aliases[category] || category || 'accessories',brand,image:images[0] || '',images,color_images,desc_uz:str(row.description_uz || description),desc_ru:str(row.description_ru || description),sizes:list(row.sizes),colors_uz:colors,colors_ru:colors,badge_uz:'Original Japan',badge_ru:'Original Japan',active:row.active===true};

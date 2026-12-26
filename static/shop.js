@@ -57,7 +57,9 @@ window.BurandoShop = (()=>{
     for(const p of list){
       const n=productLabel(p);
       const brand=String(p.brand||'').trim(), name=String(p.title_uz||'').trim();
-      if (/^Onitsuka Tiger\b/i.test(name)) p.brand='Onitsuka Tiger';
+      const added=['ASICS','New Balance','UGG','GU','Salomon'].find(b=>name.toLowerCase().startsWith(b.toLowerCase()+' '));
+      if (added) p.brand=added;
+      else if (/^Onitsuka Tiger\b/i.test(name)) p.brand='Onitsuka Tiger';
       else if (p.category==='oncloud'||/^on(?:[ -]?(?:cloud|running))?$/i.test(brand)||/^On (?:Running|Cloud)/i.test(name)) p.brand='On';
       else p.brand=['Nike','adidas','UNIQLO','Onitsuka Tiger','CANMAKE'].find(x=>x.toLowerCase()===brand.toLowerCase()||name.toLowerCase().startsWith(x.toLowerCase()+' '))||brand;
       p.searchExtras=[...(n||[]),p.brand==='On'?'On Cloud OnCloud On Running':'',...(p.colors_uz||[]).flatMap(c=>[c,...(Object.hasOwn(names,c)?names[c]:[])])].join(' ');

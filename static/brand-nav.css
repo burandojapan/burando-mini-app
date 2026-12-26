@@ -1,4 +1,4 @@
-/* BURANDO storefront. The five logos are served by the same origin as the catalog. */
+/* BURANDO storefront. The logos are served by the same origin as the catalog. */
 :root {--brand-ink:#132232;--brand-paper:#f5f7f9;--brand-line:#dfe5ea;--brand-red:#de1a2d}
 html,body {background:var(--brand-paper);color:var(--brand-ink)}
 .topbar,.topbar.has-social {height:64px;background:var(--brand-ink);padding:6px 16px;gap:4px}
@@ -163,3 +163,9 @@ body.brand-picked :is(#boutiqueBar,#collections,#shopReviews),#activeFilterSumma
  #products .product-info h3 {font-size:14px;line-height:1.32}
  #products .product-card .add-btn {min-height:44px;margin:0 9px 3px}
 }
+
+#brandChoices {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px 5px}
+#brandChoices .brand-choice {width:100%;max-width:none;white-space:normal}
+#brandChoices .brand-choice[data-category="nb"]>span:last-child {font-size:clamp(9px,2.55vw,12px)}
+.brand-choice[data-category="salomon"] {--mark-size:87%}
+.brand-choice[data-category="gu"] {--mark-size:53%}

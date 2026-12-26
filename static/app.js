@@ -1016,7 +1016,7 @@ if (document.currentScript?.defer && document.readyState !== 'complete') {
 
 // Galleries stay out of the grid JSON. Changing the photo must not change the basket variant.
 const officialLoads=new WeakMap();
-const trustedMedia=/^https:\/\/(?:images\.ctfassets\.net|asics\.scene7\.com|static\.nike\.com|assets\.adidas\.com|image\.uniqlo\.com)\//;
+const trustedMedia=/^https:\/\/(?:images\.ctfassets\.net|asics\.scene7\.com|static\.nike\.com|assets\.adidas\.com|image\.uniqlo\.com|images\.asics\.com|nb\.scene7\.com|dms\.deckers\.com|salomon\.jp)\//;
 function imageKey(url) {
   const path=String(url).split('?')[0];
   if(path.includes('assets.adidas.com/'))return path.split('/').slice(-2).join('/');

@@ -54,7 +54,7 @@
     $('#catalogCount').textContent=text(`${catalogResultCount} ta mahsulot`,ruCount(catalogResultCount,'товар','товара','товаров'));
     for(const card of cards){
       const p=products.find(p=>p.id===card.dataset.productId);if(!p)continue;
-      card.classList.toggle('tall-photo',!!p.uniqlo || p.brand==='Nike');
+      card.classList.toggle('tall-photo',!!p.uniqlo || p.brand==='GU' || p.brand==='Nike');
       const img=card.querySelector('.product-image-wrap>img');img.decoding='async';
       card.querySelector('.v7-favorite')?.setAttribute('aria-pressed',String(V7.favorites.has(p.id)));
     }

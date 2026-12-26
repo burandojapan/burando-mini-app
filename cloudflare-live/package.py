@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parent
 STATIC = ROOT.parent / "static"
 ASSETS = (
     "visual-match.js", "image-search.css", "showcase.css", "showcase.js", "brand-nav.css", "brands/adidas.svg", "brands/on.svg", "brands/nike.svg",
-    "brands/tiger.svg", "brands/uniqlo.svg",
+    "brands/tiger.svg", "brands/uniqlo.svg", "brands/asics.svg", "brands/nb.svg", "brands/ugg.svg", "brands/salomon.svg", "brands/gu.svg",
     "boutique.css", "boutique.js", "stylist.js", "japan.js",
     "shop.css", "model-names.js", "shop.js", "app.js", "v7.js", "marketplace.js", "storefront-ui.js", "catalog-tools.js",
     "split-payments.js", "image-search.js", "telegram-link.js", "entry-link.js",
