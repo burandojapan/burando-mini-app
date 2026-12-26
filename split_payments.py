@@ -57,7 +57,7 @@ def read_quote(secret, token, items, total):
         raise HTTPException(409, 'Hisob muddati tugagan yoki savat o‘zgargan. Hisobni yangilang / Обновите расчёт заказа') from None
 
 
-async def make_quote(secret, items, total, *, promo="", subtotal=None):
+async def make_quote(secret, items, total, *, promo="", subtotal=None, payment_plan="split_50"):
     rate, date = await fetch_rate()
     # Round once for the entire cart. Remainder subtraction keeps the two parts exact.
     total_uzs = (total*Decimal(rate)).quantize(Decimal('1'), rounding=ROUND_HALF_UP)
@@ -67,6 +67,9 @@ async def make_quote(secret, items, total, *, promo="", subtotal=None):
     payload = dict(cart_hash=cart_hash(items), total_usd=str(total), total_uzs=str(total_uzs),
                    deposit_uzs=str(deposit), balance_uzs=str(total_uzs-deposit),
                    exchange_rate=rate, exchange_date=date, exchange_source='CBU', expires_at=int(time.time())+900)
+    payload['payment_plan'] = payment_plan
+    if payment_plan == 'full':
+        payload.update(deposit_uzs=None, balance_uzs=None)
     if promo:
         payload.update(promo_code=promo, subtotal_usd=str(subtotal), discount_usd=str(subtotal-total))
     return {**payload, 'quote_token': sign_quote(secret, payload)}
@@ -74,6 +77,8 @@ async def make_quote(secret, items, total, *, promo="", subtotal=None):
 
 def payment_summary(order):
     if order.get('payment_plan') != 'split_50':
+        if order.get('payment_plan') == 'full' and order.get('exchange_rate'):
+            return {k: order.get(k) for k in ('payment_plan','exchange_rate','exchange_date','exchange_source')}
         return {}
     phase = order.get('payment_phase', 'deposit')
     return {k: order.get(k) for k in (

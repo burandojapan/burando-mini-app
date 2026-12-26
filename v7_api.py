@@ -21,6 +21,7 @@ class Checkout(BaseModel):
     items: list[dict] = Field(min_length=1, max_length=100)
     total: float
     promo_code: str = Field(default="", pattern=r"^(?:[A-Z0-9_-]{4,32})?$")
+    payment_plan: str = Field(default="split_50", pattern="^(full|split_50)$")
     quote_token: str = Field(default="", max_length=4000)
     total_uzs: float | None = Field(default=None, ge=0)
     language: str = Field(default="uz", pattern="^(uz|ru)$")
@@ -259,6 +260,7 @@ def install(app, ns):
         return items, total
 
     class QuoteCart(BaseModel):
+        payment_plan: str = Field(default="split_50", pattern="^(full|split_50)$")
         promo_code: str = Field(default="", pattern=r"^(?:[A-Z0-9_-]{4,32})?$")
         items: list[dict] = Field(min_length=1, max_length=100)
         total: float
@@ -271,8 +273,8 @@ def install(app, ns):
             raise HTTPException(409, "Total changed; refresh cart")
         net = await discounted(db, items, total, payload.promo_code)
         if not payload.promo_code:
-            return await make_quote(ns.ADMIN_KEY, items, total)
-        return await make_quote(ns.ADMIN_KEY, items, net, promo=payload.promo_code, subtotal=total)
+            return await make_quote(ns.ADMIN_KEY, items, total, payment_plan=payload.payment_plan)
+        return await make_quote(ns.ADMIN_KEY, items, net, payment_plan=payload.payment_plan, promo=payload.promo_code, subtotal=total)
 
     @app.post("/api/order")
     async def checkout(order: Checkout, request: Request):
@@ -292,6 +294,8 @@ def install(app, ns):
         payload.pop("init_data")
         payload.pop("telegram_link_token")
         payload.pop("quote_token")
+        if order.payment_plan == 'split_50':
+            payload.pop("payment_plan")  # preserve pre-upgrade retry fingerprints
         if not order.promo_code:
             payload.pop("promo_code")
         fingerprint = hashlib.sha256(
@@ -312,7 +316,7 @@ def install(app, ns):
         gross = total
         total = await discounted(db, items, total, order.promo_code)
         fx = read_quote(ns.ADMIN_KEY, order.quote_token, items, total)
-        if fx.get("promo_code","") != order.promo_code or amount(fx.get("subtotal_usd",gross)) != gross:
+        if fx.get("payment_plan","split_50") != order.payment_plan or fx.get("promo_code","") != order.promo_code or amount(fx.get("subtotal_usd",gross)) != gross:
             raise HTTPException(409, "Hisobni yangilang / Обновите расчёт")
         saved = await db(
             "POST",
@@ -331,7 +335,7 @@ def install(app, ns):
                     comment=order.comment.strip(),
                     total=float(total),
                     total_uzs=float(fx['total_uzs']),
-                    payment_plan='split_50',
+                    payment_plan=order.payment_plan,
                     exchange_rate=fx['exchange_rate'], exchange_date=fx['exchange_date'], exchange_source=fx['exchange_source'],
                     deposit_uzs=fx['deposit_uzs'], balance_uzs=fx['balance_uzs'],
                     lookup_token_hash=hashed,

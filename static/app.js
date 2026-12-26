@@ -192,7 +192,7 @@ function bind() {
     $("#checkoutModal").classList.add("open");
     document.body.style.overflow = "hidden";
     window.BurandoShop?.event('checkout');
-    V7.loadSplitQuote();
+    V7.choosePayment();
   };
 
   $("#closeCheckout").onclick = closeCheckout;
@@ -408,6 +408,40 @@ function catalogWindow(list,terms){
   }
   return list.slice(catalogPageIndex*size,(catalogPageIndex+1)*size);
 }
+// Rank once per visit so page boundaries remain stable while shopping.
+const visitSeed=Math.random()*4294967296 >>> 0;
+let rankedIds;
+function recentViews(){
+  try {const ids=JSON.parse(localStorage.getItem('br_recent')||'[]');return Array.isArray(ids)?ids.slice(0,24):[];}catch{return [];}
+}
+function forYou(list){
+  if(!rankedIds||rankedIds.size!==list.length){
+    const recent=recentViews(), weights=new Map();
+    const tags=p=>[p.brand,'kind:'+(p.uniqlo?.kind||p.category),'who:'+p.uniqlo?.who].filter(x=>x&&!x.endsWith('undefined'));
+    for(const p of list){
+      const index=recent.indexOf(p.id);
+      const signal=(V7.favorites.has(p.id)?4:0)+(index<0?0:2/(1+index/5));
+      for(const k of tags(p)) weights.set(k,(weights.get(k)||0)+signal);
+    }
+    const scored=list.map((p,i)=>{
+      let h=visitSeed;
+      for(const ch of p.id)h=Math.imul(h^ch.charCodeAt(0),16777619);
+      h=Math.imul(h^(h>>>16),0x45d9f3b);
+      const affinity=tags(p).reduce((s,k)=>s+Math.log1p(weights.get(k)||0),0);
+      return {p,score:affinity+(h>>>0)/2147483648+1/(1+i/25)};
+    });
+    const pool=scored.sort((a,b)=>b.score-a.score).map(x=>x.p);
+    // Reserve discovery slots for other brands.
+    const ordered=[],used=new Set(),brands=[...new Set(pool.map(p=>p.brand))];
+    for(let i=0;i<Math.min(36,pool.length);i++){
+      const next=(i%4===3 && pool.find(p=>p.brand===brands[Math.floor(i/4)%brands.length]&&!used.has(p.id)))||pool.find(p=>!used.has(p.id));
+      if(!next)break;
+      used.add(next.id);ordered.push(next);
+    }
+    rankedIds=new Map([...ordered,...pool.filter(p=>!used.has(p.id))].map((p,i)=>[p.id,i]));
+  }
+  return list.sort((a,b)=>rankedIds.get(a.id)-rankedIds.get(b.id));
+}
 function renderProducts() {
   uqFilters();
   const who=$('#uqWho').value, what=$('#uqWhat').value;
@@ -423,26 +457,23 @@ function renderProducts() {
     return terms.every(term=>text.includes(term));
   });
 
+  if($('#sortProducts').value==='personal' && activeCategory==='All' && !terms.length && !who && !what &&
+     !$('#favoritesFilter').classList.contains('selected') && !['brandFilter','sizeFilter','minPrice','maxPrice'].some(id=>$('#'+id).value))forYou(list);
   const page=catalogWindow(list,terms);
   $("#products").innerHTML = list.length ? page.map(p => `
     <article class="product-card" data-product-id="${escAttr(p.id)}" data-open-product="${escAttr(p.id)}">
       <div class="product-image-wrap">
         <img src="${escAttr(p.image)}" alt="${escAttr(title(p))}" loading="lazy">
-        <span class="product-code">${esc(p.id)}</span>
       </div>
       <div class="product-info">
-        <h3>${esc(title(p))}</h3>
-        <p class="${p.uniqlo?'uq-summary':''}">${esc(p.uniqlo?desc(p).split('\n')[0]:desc(p))}</p>
+        <h3><button type="button" class="card-link" data-open-product="${escAttr(p.id)}">${esc(title(p))}</button></h3>
         <span class="product-price">${money(p.price,p)}</span>
       </div>
-      <button class="add-btn" data-product-id="${escAttr(p.id)}" data-open-product="${escAttr(p.id)}">
-        ${t.view} →
-      </button>
     </article>
   `).join("") : `<div class="empty">${t.none}</div>`;
 }
 
-function openProduct(id) {
+function openProduct(id, preview) {
   if (!$("#productModal").classList.contains("open")) {
     productPreviousFocus = document.activeElement;
     productPreviousOverflow = document.body.style.overflow;
@@ -451,11 +482,17 @@ function openProduct(id) {
   if (!detailProduct) return;
   detailSize = "";
   detailColorIndex = detailProduct.colors_uz?.length===1 ? 0 : -1;
+  try{localStorage.setItem('br_recent',JSON.stringify([id,...recentViews().filter(x=>x!==id)].slice(0,24)));}catch{}
   window.BurandoShop?.event('view',detailProduct.id);
   detailQty = 1;
   detailImageIndex = 0;
   const initialPhoto = detailProduct.color_images?.[colors(detailProduct)[detailColorIndex]];
   if(initialPhoto) detailImageIndex = Math.max(0,detailProduct.images.indexOf(initialPhoto));
+  if(preview && detailProduct.images?.includes(preview)){
+    detailImageIndex=detailProduct.images.indexOf(preview);
+    const match=colors(detailProduct).findIndex(c=>detailProduct.color_images?.[c]===preview);
+    if(match>=0)detailColorIndex=match;
+  }
   const hint=$("#photoLoading");
   if(hint)hint.hidden=true;
   renderProductDetail();
@@ -828,9 +865,10 @@ async function submitOrder(e) {
   };
 
   try {
-    if (!document.querySelector('#splitConsent')?.checked) throw Error(V7.text('50/50 to‘lov shartlarini tasdiqlang','Подтвердите условия оплаты 50/50'));
+    if (!document.querySelector('#splitConsent')?.checked) throw Error(V7.text('To‘lov shartlarini tasdiqlang','Подтвердите условия оплаты'));
     const quote = await V7.ensureSplitQuote(items, total);
     payload.quote_token = quote.quote_token;
+    payload.payment_plan = quote.payment_plan;
     if (quote.promo_code) payload.promo_code=quote.promo_code;
     payload.telegram_link_token = await window.BurandoTelegramLink?.checkoutToken() || "";
   } catch (err) {
@@ -952,7 +990,7 @@ function catalogAction(event) {
   const data=el.dataset;
   if(data.catalogBrand && data.catalogBrand === $("#brandFilter").value) $("#clearBrand").click();
   else if(data.category!==undefined) setCat(data.category);
-  else if(data.openProduct!==undefined) openProduct(data.openProduct);
+  else if(data.openProduct!==undefined) openProduct(data.openProduct,el.closest('.product-card')?.dataset.preview);
   else if(data.detailImage!==undefined) selectDetailImage(Number(data.detailImage));
   else if(data.detailSize!==undefined) selectSize(data.detailSize);
   else if(data.detailColor!==undefined) selectColor(Number(data.detailColor));

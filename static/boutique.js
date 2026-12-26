@@ -12,7 +12,7 @@
     a.onclick=()=>window.BurandoShop?.event('help');return a;
   }
   const delivery=()=>T('Yaponiyadan O‘zbekistongacha yetkazish narxga kiradi. Taxminan 7–10 kun. O‘zbekiston ichidagi yetkazish alohida to‘lanadi.','Доставка из Японии до Узбекистана включена в цену и занимает около 7–10 дней. Доставка внутри Узбекистана оплачивается отдельно.');
-  const py=()=>T('Buyurtma uchun avval 50% to‘laysiz. Qolgan 50% mahsulot O‘zbekistonga yetib kelganda to‘lanadi. Chekni «Buyurtmalarim» orqali yuboring.','Сначала оплачиваете 50%, остальные 50% после прибытия в Узбекистан. Прикрепите чек в разделе «Мои заказы».');
+  const py=()=>T('Buyurtmada 50% yoki 100% to‘lovni tanlang. Yarmini to‘lasangiz, qolgani O‘zbekistonga kelganda to‘lanadi.','Выберите оплату 50% или 100%. При предоплате остаток вносится по прибытии в Узбекистан.');
   const caution=()=>T('Buyurtma asosida keltirilgan mahsulotning o‘lchami mos kelmasa, almashtirilmaydi.','Товар под заказ не обменивается из-за неподходящего размера.');
   const refund=()=>config['policy_'+lang]||T('Mahsulot Yaponiyada qolmagan bo‘lsa, @burando_admin ga buyurtma kodini yozing. To‘langan summani qaytarish usuli va muddatini admin bilan yozma aniqlashtiring. PIN yoki SMS kodini yubormang.','Если товара в Японии не осталось, отправьте код заказа @burando_admin. Уточните в переписке способ и срок возврата внесённой суммы. Не отправляйте PIN и коды из SMS.');
   const askRefund=()=>chat(T('Pulni qaytarish bo‘yicha yozish ↗','Уточнить возврат ↗'),T('Assalomu alaykum! Mahsulot qolmagan. To‘langan pulni qaytarish tartibini bilmoqchiman. Buyurtma kodim — ','Здравствуйте! Товара нет в наличии. Как вернуть оплату? Мой код заказа — '));
@@ -121,10 +121,8 @@
       button(names().payment,()=>open('payment')));
   }
   function paymentPanel(body){
-    body.append(el('h3',T('1. Buyurtma berganda 50%','1. При заказе — 50%')),
-      el('p',T('Summani so‘mda ko‘rasiz. To‘lovni amalga oshirib, «Buyurtmalar» bo‘limiga chekni yuklang. Admin pul tushganini tekshiradi.','Вы увидите сумму в сумах. Оплатите её и прикрепите чек в разделе «Заказы». Администратор проверит поступление денег.')),
-      el('h3',T('2. O‘zbekistonga kelganda 50%','2. По прибытии в Узбекистан — 50%')),
-      el('p',T('Mahsulot yetib kelgach, qolgan yarmini to‘laysiz.','Когда товар прибудет в Узбекистан, оплатите оставшуюся половину.')),
+    body.append(el('h3',T('To‘lov tanlovi','Варианты оплаты')),el('p',py()),
+      el('p',T('Tanlovdan so‘ng summa so‘mda chiqadi. To‘lagach, «Buyurtmalar»da chekni yuboring.','После выбора появится сумма в сумах. После оплаты отправьте чек в разделе «Заказы».')),
       el('p',delivery(),'b-caption'));
     if(Object.keys(cart).length)body.append(button(T('Savatni ochish','Открыть корзину'),()=>{panel.close();openCart();}));
   }

@@ -64,6 +64,16 @@ class BoutiqueTest(TestCase):
             "customer_name":"Sample", "phone":"1234567", "address":"Demo", "lookup_token":"a"*64,
             "idempotency_key":str(uuid.uuid4()), "quote_token":quote["quote_token"],**changes})
 
+    def test_full_payment_with_promo(self):
+        q=self.quote(payment_plan='full').json()
+        self.assertIsNone(q['deposit_uzs'])
+        self.assertEqual(self.order(q).status_code,409)
+        self.assertEqual(self.order(q,payment_plan='full').status_code,200)
+        saved=self.saved[0]['p_order']
+        self.assertEqual(saved['payment_plan'],'full')
+        self.assertIsNone(saved['balance_uzs'])
+        self.assertEqual(saved['total_uzs'],float(q['total_uzs']))
+
     def test_mixed_cart_discount_is_in_snapshot(self):
         q=self.quote().json()
         self.assertEqual((q["subtotal_usd"],q["discount_usd"],q["total_usd"]),("340.00","29.50","310.50"))

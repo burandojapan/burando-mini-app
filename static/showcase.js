@@ -87,7 +87,7 @@
       photo:imageFor(on,'BD-000456')?.image,cta:view,action:()=>brand('oncloud')
     });
     cards.push({
-      key:'payment',title:tr('50% hozir,\n50% yetib kelganda','50% сейчас,\n50% по прибытии'),
+      key:'payment',title:tr('50% yoki 100%\nO‘zingiz tanlang','50% или 100%\nВыбираете вы'),
       cta:tr('To‘lov shartlari','Условия оплаты'),action:()=>shop.open('payment')
     });
     if(tiger.length)cards.push({
@@ -126,7 +126,7 @@
     art.setAttribute('aria-hidden','true');
     if(card.photo)art.append(picture(card.photo,'sc-picture'));
     if(card.key==='payment'){
-      art.append(make('span','sc-ticket sc-first','50%'),make('span','sc-ticket sc-last','50%'));
+      art.append(make('span','sc-ticket sc-first','50%'),make('span','sc-ticket sc-last','100%'));
     }
     const copy=make('span','sc-copy');
     if(card.name){

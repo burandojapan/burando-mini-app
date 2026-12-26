@@ -86,3 +86,23 @@ body.search-mode :is(#benefits,#collections,#savedBasket,#shopReviews) {display:
 #detailPhotoCount:not([hidden]){position:absolute;right:12px;top:12px;background:#102332d9;color:#fff;font-variant-numeric:tabular-nums;font-size:12px;font-weight:650;border-radius:20px;padding:5px 10px;pointer-events:none}
 #supplierGallery:not([hidden]){display:inline-flex;align-items:center;min-height:40px;color:#126569;line-height:1.4;font-size:13px;font-weight:650;margin:-6px 0 10px;text-decoration:underline;text-underline-offset:3px}
 #detailThumbs{position:relative}
+
+/* Compact two-column catalogue and checkout */
+main #products.products{gap:10px}
+main #products .product-card .product-image-wrap>img{transform:scale(1.07);aspect-ratio:1/1.08}
+main #products .product-card.tall-photo .product-image-wrap>img{aspect-ratio:4/5;transform:scale(1.04)}
+main #products .product-card .product-info{padding:10px 10px 13px;gap:6px}
+main #products .product-info h3{display:block;min-height:0;margin:0}
+#products .card-link{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;color:inherit;background:none;padding:0;margin:0;text-align:left;line-height:1.32;border:0;font:inherit;cursor:pointer;min-height:0;border-radius:0}
+#products .product-card .product-price{font-size:18px;margin:0;font-variant-numeric:tabular-nums}
+.use-guide{display:grid;gap:6px;margin:14px 0}
+.use-guide strong{font-size:15px;color:#122434}
+.use-guide p,.use-guide #detailDesc{font-size:14px;line-height:1.55;margin:0 0 7px;color:#405468;max-height:none;display:block;overflow:visible}
+#planPicker{border:none;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:9px;min-width:0;margin:18px 0 12px}
+#planPicker legend{padding:0 0 10px;font-size:17px;font-weight:750}
+#planPicker button{display:grid;align-content:start;gap:5px;border:1px solid #c6d1da;padding:13px 8px;min-width:0;border-radius:14px;background:white;color:#14293b;font-size:13px;line-height:1.35;cursor:pointer}
+#planPicker b{font-size:23px}
+#planPicker button[aria-pressed=true]{color:white;background:#14293b;border-color:#14293b}
+#planPicker button[aria-pressed=true] b{color:#ffdf97}
+#splitQuote:empty{display:none}
+#splitQuote .plan-now{display:block;color:#116550;font-size:24px;font-weight:750}

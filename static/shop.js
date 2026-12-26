@@ -81,24 +81,15 @@ window.BurandoShop = (()=>{
     return Number((cents*BigInt(base+frac)+div/2n)/div);
   }
   function updatePrices(){
-    for(const card of document.querySelectorAll('#products .product-card')){
-      const p=products.find(t=>t.id===card.dataset.productId);
-      if(!p||!rate)continue;
-      let preview=card.querySelector('.estimate');
-      if(!preview){preview=el('span','estimate');card.querySelector('.product-price').after(preview);}
-      preview.textContent='≈ '+moneyUzs(uzs(p.price));
-    }
     if(detailProduct)terms();
   }
   function terms(){
     const p=detailProduct;
     if(!p)return;
     const root=$('#termsSummary'), total=p.price*detailQty;
-    const sum=uzs(total), half=sum==null?null:Math.ceil(sum/2);
+    const sum=uzs(total);
     root.replaceChildren();
     const plan=el('div','shop-plan');
-    plan.append(el('strong','',tr('Hozir 50%','Сейчас 50%')+' · '+(half==null?money(total/2):'≈ '+moneyUzs(half))),
-      el('span','',tr('O‘zbekistonga kelganda','По прибытии в Узбекистан')+' · '+(half==null?money(total/2):'≈ '+moneyUzs(sum-half))));
     if(rate){
       root.append(el('b','detail-estimate',(detailQty>1?detailQty+' × '+money(p.price,p)+' · ':'')+'≈ '+moneyUzs(sum)));
       plan.append(el('small','',`CBU · ${rate.date} · `+tr('Aniq summa buyurtmada','Точная сумма при оформлении')));
@@ -162,8 +153,36 @@ window.BurandoShop = (()=>{
     }
     root.append(d);
   }
+  function productGuide(p){
+    const description=$('#detailDesc');
+    const old=$('#useGuide');if(old)old.replaceWith(description);
+    const guide=el('section','use-guide');guide.id='useGuide';
+    const shoe=['shoes','oncloud'].includes(p.category);
+    const kind=p.uniqlo?.kind;
+    const name=title(p)+' '+desc(p);
+    const advice={
+      tees:tr('Alohida yoki ustki kiyim ostidan kiying. Kengroq turishini istasangiz, ko‘krak kengligini sevimli futbolkangiz bilan solishtiring.','Носите отдельно или под верхней одеждой. Для свободной посадки сравните ширину по груди с любимой футболкой.'),
+      outer:tr('Ichidan sviter kiysangiz, yelka va ko‘krakda harakat uchun joy qoldiring.','Если носите поверх свитера, оставьте запас в плечах и груди для свободы движений.'),
+      pants:tr('Bel, bo‘ksa va ichki chok uzunligini mos shimingiz bilan solishtiring. O‘tirganda belni siqmasligi muhim.','Сравните талию, бёдра и шаговый шов с удобными брюками. Пояс не должен давить, когда вы сидите.'),
+      shirts:tr('To‘g‘ri turishi uchun yelka choklari va yeng uzunligini mos ko‘ylagingiz bilan solishtiring.','Для хорошей посадки сравните плечевые швы и длину рукава со своей рубашкой.'),
+      inner:tr('Birinchi qatlam sifatida kiyilganda tanaga yaqin turishi, lekin siqmasligi kerak.','В качестве первого слоя вещь должна прилегать к телу без сдавливания.'),
+      socks:tr('Oyoq uzunligingizga mos oraliqni tanlang. Qalin paypoq uchun poyabzalda qo‘shimcha joy kerak.','Подберите диапазон по длине стопы. Для плотных носков нужно больше места в обуви.'),
+      knit:tr('Ko‘ylak ustidan kiyish uchun ko‘krak va yelkada qo‘shimcha joy qoldiring.','Для ношения поверх рубашки оставьте запас в груди и плечах.'),
+      dress:tr('Uzunlikni o‘zingizga mos kiyim bilan solishtiring. Qadam tashlaganda va o‘tirganda erkin bo‘lishi kerak.','Сравните длину с вашей одеждой. Проверьте, удобно ли будет ходить и сидеть.'),
+      sweat:tr('Ustma-ust kiyish uchun yelka kengligi va yeng uzunligini tekshiring.','Для многослойного образа проверьте ширину плеч и длину рукава.'),
+      home:tr('Uyda erkin harakatlanish uchun bel va bo‘ksada yetarlicha joy qoldiring.','Оставьте запас в талии и бёдрах, чтобы дома было удобно двигаться.')
+    };
+    const hint=shoe?tr('Kechga yaqin ikkala oyoqni ham tik turgan holda o‘lchang. Kattaroq oyoq bo‘yicha brend jadvalidan razmer tanlang.','Вечером измерьте обе стопы стоя. Подбирайте размер по большей стопе по таблице бренда.'):advice[kind];
+    if(desc(p))guide.append(el('strong','',tr('Mahsulot haqida','О товаре')));
+    description.before(guide);guide.append(description);
+    if(/AIRism/i.test(name))guide.append(el('p','',tr('AIRism issiq kunlarda teridan namlikni uzoqlashtirishga yordam beradi.','AIRism помогает отводить влагу от кожи в жару.')));
+    else if(/HEATTECH/i.test(name))guide.append(el('p','',tr('HEATTECH tana ajratgan namlikdan foydalanib issiqlik hosil qiladi. Salqin havoda qo‘shimcha qatlam sifatida qulay.','HEATTECH преобразует влагу тела в тепло. Подходит как дополнительный слой в прохладную погоду.')));
+    if(!hint && kind==='goods')guide.append(el('p','',tr('Kundalik foydalanish uchun tanlayotganda o‘lchami va materialini tekshiring. Ma’lumot yetishmasa, quyidagi tugma orqali model kodi bilan so‘rashingiz mumkin.','Перед покупкой проверьте размеры и материал. Если данных не хватает, задайте вопрос с кодом модели кнопкой ниже.')));
+    if(hint)guide.append(el('strong','',tr('Tanlash bo‘yicha maslahat','Как выбрать')),el('p','',hint));
+  }
   function detail(){
     const p=detailProduct;if(!p)return;
+    productGuide(p);
     terms();guide();selection();
     window.Boutique?.media();
     // A phone may show only the options when the main photo changes above the fold.
@@ -234,7 +253,7 @@ window.BurandoShop = (()=>{
     benefits.hidden=false;benefits.replaceChildren();
     const summary=el('details','why');
     summary.append(el('summary','',tr('O‘zbekistonga taxminan 7–10 kunda','В Узбекистан примерно за 7–10 дней')),
-      el('p','',shipping()+' '+tr('50% avval, qolgan 50% O‘zbekistonga kelganda. Holatini «Buyurtmalar» bo‘limidan kuzating.','50% сразу, остальные 50% по прибытии в Узбекистан. Статус доступен в разделе «Заказы».')),
+      el('p','',shipping()+' '+tr('To‘lov turini buyurtma paytida tanlaysiz.','Вариант оплаты выбираете при оформлении.')),
       el('p','',sizeRule()));
     benefits.append(summary);
     window.Boutique?.home();

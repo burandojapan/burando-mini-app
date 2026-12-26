@@ -7,13 +7,13 @@
   <title>BURANDO — Japan Store</title>
   <link rel="stylesheet" href="/static/style.css?v=7.18">
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <link rel="stylesheet" href="/static/v7.css?v=7.18.1">
-  <link rel="stylesheet" href="/static/marketplace.css?v=7.19">
+  <link rel="stylesheet" href="/static/v7.css?v=26.3">
+  <link rel="stylesheet" href="/static/marketplace.css?v=26.3">
 <link rel="stylesheet" href="/static/telegram-link.css?v=7.18">
-<link rel="stylesheet" href="/static/shop.css?v=18">
-<link rel="stylesheet" href="/static/boutique.css?v=9">
+<link rel="stylesheet" href="/static/shop.css?v=26.3">
+<link rel="stylesheet" href="/static/boutique.css?v=26.3">
   <link rel="stylesheet" href="/static/brand-nav.css?v=18">
-  <link rel="stylesheet" href="/static/showcase.css?v=1">
+  <link rel="stylesheet" href="/static/showcase.css?v=26.3">
   <link rel="stylesheet" href="/static/image-search.css?v=16">
   <link rel="stylesheet" href="/static/payment.css?v=17">
 </head>
@@ -127,7 +127,7 @@
     </div>
     <div class="catalog-toolbar">
       <button id="openFilters" type="button" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18M8 3v6m8 0v6m-8 0v6"/></svg><span id="filterButtonLabel">Filtrlar</span><b id="filterCount" hidden></b></button>
-      <label class="sort-control"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4v16m-4-4 4 4 4-4M16 20V4m-4 4 4-4 4 4"/></svg><span id="sortButtonLabel">Saralash</span><select id="sortProducts" aria-label="Saralash"><option value="new">Yangi kelganlar</option><option value="asc">Narx: arzonroq</option><option value="desc">Narx: qimmatroq</option></select></label>
+      <label class="sort-control"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4v16m-4-4 4 4 4-4M16 20V4m-4 4 4-4 4 4"/></svg><span id="sortButtonLabel">Saralash</span><select id="sortProducts" aria-label="Saralash"><option value="new">Yangi kelganlar</option><option value="asc">Narx: arzonroq</option><option value="desc">Narx: qimmatroq</option><option value="personal" selected>Siz uchun</option></select></label>
     </div>
   </div>
   <p id="activeFilterSummary" class="filter-summary" hidden></p>
@@ -248,6 +248,10 @@
 
       <div id="checkoutTerms" class="checkout-terms"></div>
       <div id="promoRow"><input id="promoCode" maxlength="32" autocomplete="off" autocapitalize="characters" spellcheck="false"><button type="button" id="applyPromo">OK</button></div>
+      <fieldset id="planPicker"><legend></legend>
+        <button type="button" data-plan="split_50" aria-pressed="false"><b>50%</b><span></span></button>
+        <button type="button" data-plan="full" aria-pressed="false"><b>100%</b><span></span></button>
+      </fieldset>
       <section id="splitQuote" class="split-quote" aria-live="polite"></section>
       <button type="submit" id="confirmOrder">Buyurtmani tasdiqlash</button>
     </form>
@@ -373,20 +377,20 @@
   <p id="viewerHint"></p>
 </div>
 <script src="/static/model-names.js?v=8.1"></script>
-<script src="/static/app.js?v=18"></script>
-<script src="/static/v7.js?v=18"></script>
-<script src="/static/storefront-ui.js?v=13"></script>
+<script src="/static/app.js?v=26.3"></script>
+<script src="/static/v7.js?v=26.3"></script>
+<script src="/static/storefront-ui.js?v=26.3"></script>
 <script src="/static/catalog-tools.js?v=12"></script>
 <script src="/static/visual-match.js?v=16"></script>
 <script src="/static/image-search.js?v=16"></script>
-<script src="/static/marketplace.js?v=18"></script>
+<script src="/static/marketplace.js?v=26.3"></script>
 <script src="/static/telegram-link.js?v=7.18"></script>
-<script src="/static/split-payments.js?v=9"></script>
-<script src="/static/shop.js?v=15"></script>
+<script src="/static/split-payments.js?v=26.3"></script>
+<script src="/static/shop.js?v=26.3"></script>
 <script src="/static/japan.js?v=9"></script>
 <script src="/static/stylist.js?v=9"></script>
-<script src="/static/boutique.js?v=19"></script>
-<script src="/static/showcase.js?v=1"></script>
+<script src="/static/boutique.js?v=26.3"></script>
+<script src="/static/showcase.js?v=26.3"></script>
 <script src="/static/entry-link.js?v=2"></script>
 </body>
 </html>

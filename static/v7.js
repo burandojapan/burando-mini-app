@@ -185,7 +185,7 @@ const V7 = {
         : due ? (second ? t('Qolgan to‘lov','Остаток к оплате') : splitPlan ? t('Oldindan to‘lov','Предоплата') : t('To‘lov va chek','Оплата и чек'))
         : t('Buyurtma holati','Статус заказа');
       const caption = paid || cancelled ? t('Buyurtma jami','Сумма заказа') :
-        splitPlan ? (second ? t('2/2 · Qolgan 50%','2/2 · Остальные 50%') : t('1/2 · Oldindan 50%','1/2 · Предоплата 50%')) : t('To‘lov summasi','Сумма платежа');
+        splitPlan ? (second ? t('2/2 · Qolgan 50%','2/2 · Остальные 50%') : t('1/2 · Oldindan 50%','1/2 · Предоплата 50%')) : o.payment_plan==='full'?t('To‘liq to‘lov · 100%','Полная оплата · 100%'):t('To‘lov summasi','Сумма платежа');
       const guidance = cancelled ? t('Pul o‘tkazmang. To‘lov qilgan bo‘lsangiz, admin bilan bog‘laning.','Не переводите деньги. Если вы уже оплатили заказ, свяжитесь с администратором.')
         : paid ? t('To‘lov tasdiqlandi. Yetkazish holatini «Buyurtmalar» bo‘limida kuzating.','Оплата подтверждена. Следите за доставкой в разделе «Заказы».')
         : waiting ? t('Qolgan 50% ni buyurtma O‘zbekistonga yetib kelganda to‘laysiz.','Остальные 50% нужно оплатить после прибытия заказа в Узбекистан.')
@@ -500,6 +500,7 @@ const V7 = {
     const favoriteButton = document.querySelector("#favoritesFilter");
     favoriteButton.title = this.text("Sevimlilar", "Избранное");
     favoriteButton.setAttribute("aria-label", favoriteButton.title);
+    document.querySelector("#sortProducts").options[3].text=this.text("Siz uchun","Для вас");
     document.querySelector("#sortProducts").options[0].text = this.text(
       "Yangi kelganlar",
       "Новинки",
@@ -632,7 +633,7 @@ renderProducts = function () {
   products = old;
   activeCategory = category;
   document.querySelectorAll(".product-card").forEach((card) => {
-    const id = card.querySelector(".product-code").textContent;
+    const id = card.dataset.productId;
     const p = products.find((p) => p.id === id);
     if (!p) return;
     const fav = document.createElement("button");

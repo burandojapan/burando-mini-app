@@ -73,7 +73,7 @@ const sample = {
     else if(url==='/api/telegram-link/start') data={token:'c'.repeat(64),url:'https://t.me/burando_news_bot?startapp=link_'+'d'.repeat(43),code:'123456',expires_at:new Date(Date.now()+1800000).toISOString()};
     else if(url==='/api/telegram-link/status') data=pairConfirmed?{state:'confirmed',account:'Synthetic',username:'synthetic'}:{state:'pending'};
     else if(url==='/api/telegram-link/revoke') data={ok:true};
-    else if (url === '/api/checkout/quote') data={quote_token:'signed-synthetic',total_usd:'150.00',total_uzs:1800000,deposit_uzs:900000,balance_uzs:900000,exchange_rate:12000,exchange_date:'2026-10-22',expires_at:Math.floor(Date.now()/1000)+900};
+    else if (url === '/api/checkout/quote') data={payment_plan:JSON.parse(options.body).payment_plan,quote_token:'signed-synthetic',total_usd:'150.00',total_uzs:1800000,deposit_uzs:900000,balance_uzs:900000,exchange_rate:12000,exchange_date:'2026-10-22',expires_at:Math.floor(Date.now()/1000)+900};
     else if (url === "/api/order")
       data = { ok: true, order_code: "BR-TEST", total: 150 };
     else if (url === '/api/photo-index') data=[{sku:sample.id,grid:sampleGrid}];
@@ -122,10 +122,9 @@ const sample = {
   assert.ok(w.document.querySelector('#v7TopContacts a[aria-label="Instagram"] svg'));
   assert.equal(w.document.querySelector('main #v7TopContacts'),null,'no separate contact row above banner');
   assert.equal(w.document.querySelector(".v7-sale").textContent, "−25% USD");
-  assert.equal(w.document.querySelector('.product-brand').textContent,'On');
+  assert.equal(w.document.querySelector('.product-info').children.length,2);
   assert.match(w.document.querySelector('.product-price').textContent,/[$]150.00/);
-  assert.match(w.document.querySelector('.estimate').textContent,/≈.*1.*800.*075/);
-  assert.match(w.document.querySelector('.product-variants').textContent,/1 ta razmer/);
+  assert.equal(w.document.querySelector('.product-variants,.product-brand,.product-code,.estimate'),null);
   assert.match(w.document.querySelector('#catalogCount').textContent,/1 ta mahsulot/);
   assert.ok(w.document.body.classList.contains('has-promotion'),'avoid duplicate hero and promotional banner');
   const panel=w.document.querySelector('#searchPanel');
@@ -219,7 +218,7 @@ const sample = {
     w.document.querySelector(".product-card h3").textContent,
     /обувь/,
   );
-  w.document.querySelector('.add-btn').click();
+  w.document.querySelector('.card-link').click();
   assert.equal(
     w.document.querySelectorAll("#v7DetailActions button").length,
     2,
@@ -316,7 +315,15 @@ const sample = {
   };
   for (const [id, value] of Object.entries(values))
     w.document.getElementById(id).value = value;
-  await w.eval('V7.loadSplitQuote()');
+  w.V7.choosePayment();
+  assert.equal(w.document.querySelector('#splitQuote').textContent,'');
+  assert.ok(w.document.querySelector('#confirmOrder').disabled);
+  await w.document.querySelector('[data-plan=full]').onclick();
+  assert.match(w.document.querySelector('.plan-now').textContent,/1.*800.*000/);
+  assert.doesNotMatch(w.document.querySelector('#splitQuote').textContent,/900/);
+  w.document.querySelector('#splitConsent').checked=true;
+  await w.document.querySelector('[data-plan=split_50]').onclick();
+  assert.ok(!w.document.querySelector('#splitConsent').checked);
   assert.match(w.document.querySelector('#splitQuote').textContent,/900/);
   w.document.querySelector('#splitConsent').checked=true;
   w.document
@@ -329,6 +336,7 @@ const sample = {
   assert.equal(payload.lookup_token.length, 64);
   assert.equal(payload.telegram_link_token,"c".repeat(64));
   assert.equal(payload.total_uzs,null);
+  assert.equal(payload.payment_plan,'split_50');
   assert.equal(payload.quote_token,'signed-synthetic');
   assert.equal(payload.items[0].price_uzs,null);
   assert.match(payload.idempotency_key, /^[\da-f-]{36}$/);

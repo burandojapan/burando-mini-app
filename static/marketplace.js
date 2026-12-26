@@ -12,6 +12,38 @@
     for(const id of ['brandFilter','sizeFilter','minPrice','maxPrice'])$('#'+id).value='';
     $('#favoritesFilter').classList.remove('selected');$('#sortProducts').value='new';setCat('All');
   }
+  let rotation, cursor=0;
+  function rotate(cards){
+    clearInterval(rotation);
+    if(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || activeCategory!=='All' ||
+      $('#sortProducts').value!=='personal'||$('#search').value||$('#favoritesFilter').classList.contains('selected')||
+      ['brandFilter','sizeFilter','minPrice','maxPrice','uqWho','uqWhat'].some(k=>$('#'+k).value))return;
+    const slides=cards.map(card=>{
+      const p=products.find(x=>x.id===card.dataset.productId);
+      return {p,card,img:card.querySelector('.product-image-wrap>img'),urls:[...new Set([p?.image,...(p?.images||[])].filter(Boolean))],i:0};
+    }).filter(s=>s.urls.length>1||s.p?.supplier);
+    if(!slides.length)return;
+    rotation=setInterval(async()=>{
+      if(document.hidden||document.querySelector('.modal.open')||document.body.style.overflow==='hidden')return;
+      const visible=slides.filter(s=>{
+        const r=s.img.getBoundingClientRect();
+        return r.bottom>100&&r.top<innerHeight-70&&!s.card.matches(':hover,:focus-within');
+      });
+      if(!visible.length)return;
+      const slide=visible[cursor++%visible.length];
+      if(slide.urls.length<2 && !slide.checked){
+        slide.checked=true;
+        await refreshOfficialPhotos(slide.p);
+        slide.urls=[...new Set([slide.p.image,...slide.p.images].filter(Boolean))];
+      }
+      if(slide.urls.length<2||!slide.img.isConnected)return;
+      const next=new Image();
+      next.onload=()=>{if(slide.img.isConnected && !document.querySelector('.modal.open')){
+        slide.img.src=next.src;slide.card.dataset.preview=next.getAttribute('src');
+      }};
+      next.src=slide.urls[++slide.i%slide.urls.length];
+    },4200);
+  }
   const render=renderProducts;
   renderProducts=function(){
     render();
@@ -22,33 +54,11 @@
     $('#catalogCount').textContent=text(`${catalogResultCount} ta mahsulot`,ruCount(catalogResultCount,'товар','товара','товаров'));
     for(const card of cards){
       const p=products.find(p=>p.id===card.dataset.productId);if(!p)continue;
-      const body=card.querySelector('.product-info');
-      if(p.brand){
-        const brand=document.createElement('span');brand.className='product-brand';
-        brand.textContent=p.brand;body.prepend(brand);
-        const heading=body.querySelector('h3'), name=heading.textContent;
-        const prefix=p.brand==='On' && /^On Running /i.test(name)?'On Running':p.brand;
-        if(name.toLowerCase().startsWith(prefix.toLowerCase()+' ') && name.slice(prefix.length).trim())
-          heading.textContent=name.slice(prefix.length).trim();
-      }
-      const variants=[];
       card.classList.toggle('tall-photo',!!p.uniqlo || p.brand==='Nike');
-      if(p.is_sale){
-        const until=document.createElement('small');until.className='price-end';
-        until.textContent=dealLabel(p);body.querySelector('.product-price').after(until);
-      }
-      if(p.uniqlo?.who)variants.push(uqLabel(uqAudience[p.uniqlo.who]));
-      if(p.uniqlo?.limited)variants.push(text('Ayrim variantlar','Отдельные варианты'));
-      if(p.sizes?.length)variants.push(text(`${p.sizes.length} ta razmer`,ruCount(p.sizes.length,'размер','размера','размеров')));
-      const colors=p['colors_'+document.documentElement.lang]||p.colors_uz||[];
-      if(colors.length)variants.push(text(`${colors.length} ta rang`,ruCount(colors.length,'цвет','цвета','цветов')));
-      if(p.supplier?.variants)variants.push('+'+p.supplier.variants+text(' ta boshqa rang',' др. цветов'));
-      if(variants.length){const line=document.createElement('span');line.className='product-variants';line.textContent=variants.join(' · ');body.append(line);}
-      card.querySelector('.add-btn').textContent=text('Ko‘rish','Подробнее')+' →';
       const img=card.querySelector('.product-image-wrap>img');img.decoding='async';
       card.querySelector('.v7-favorite')?.setAttribute('aria-pressed',String(V7.favorites.has(p.id)));
     }
-    window.BurandoShop?.updatePrices();
+    rotate(cards);
     if(!cards.length){const button=document.createElement('button');button.className='catalog-reset';button.textContent=text('Barcha mahsulotlarni ko‘rish','Показать все товары');button.onclick=reset;$('#products .empty').append(button);}
   };
   const detail=renderProductDetail;
