@@ -101,6 +101,20 @@ async def catalog_grid(client, url, db):
             continue
 
 
+def has_contrast(grid):
+    pixels = base64.b64decode(grid)[1:]
+    light = [r + 2*g + b for r,g,b in zip(pixels[::3], pixels[1::3], pixels[2::3])]
+    return max(light) - min(light) >= 36
+
+
+async def product_grid(client, urls, db):
+    # Match the browser's contrast threshold. Try another color of the same SKU.
+    for url in urls[:4]:
+        grid = await catalog_grid(client, url, db)
+        if grid and has_contrast(grid):
+            return grid
+
+
 async def rows(client,ns,table,columns,*,private=False):
     result = []
     field = 'code' if table == 'products' else 'sku'
@@ -134,18 +148,20 @@ async def update_catalog(ns):
         fresh = {p['sku']:p['source_url'] for p in existing
                  if (datetime.now(timezone.utc)-datetime.fromisoformat(p['indexed_at'].replace('Z','+00:00'))).days < 30}
         work = {}
+        pictures = {}
         for p in sorted(catalog,key=lambda r:r['category'] not in ('shoes','oncloud','Oyoq kiyim')):
             urls = ns.as_list(p['images'])
             if not p['code'] or not urls or not safe_catalog_url(urls[0],ns.SUPABASE_URL):
                 continue
             if fresh.get(p['code']) != urls[0]:
+                pictures[urls[0]] = urls
                 work.setdefault(urls[0],[]).append(p['code'])
         pending = list(work)
         for start in range(0,len(pending),24):
             batch = []
             for pos in range(start,min(len(pending),start+24),4):
                 urls = pending[pos:pos+4]
-                grids = await asyncio.gather(*(catalog_grid(images,u,ns.SUPABASE_URL) for u in urls))
+                grids = await asyncio.gather(*(product_grid(images,pictures[u],ns.SUPABASE_URL) for u in urls))
                 for url,grid in zip(urls,grids):
                     if grid:
                         batch.extend(dict(sku=sku,source_url=url,grid=grid,indexed_at=datetime.now(timezone.utc).isoformat())
