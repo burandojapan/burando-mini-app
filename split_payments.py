@@ -13,21 +13,42 @@ from fastapi import HTTPException
 RATE_URL = 'https://cbu.uz/uz/arkhiv-kursov-valyut/json/USD/'
 
 
-async def fetch_rate():
-    try:
-        async with httpx.AsyncClient(timeout=12) as client:
-            response = await client.get(RATE_URL)
-        response.raise_for_status()
-        rows = response.json()
-        row = next(x for x in rows if x['Ccy'] == 'USD')
+_fx_cache = None
+
+
+def checked_rate(data, today):
+    if isinstance(data, dict) and data.get('source') == 'CBU':
+        rate = Decimal(str(data['rate']))
+        date = datetime.strptime(data['date'], '%Y-%m-%d').date()
+    else:
+        row = next(x for x in data if x['Ccy'] == 'USD')
         rate = Decimal(row['Rate']) / Decimal(row['Nominal'])
         date = datetime.strptime(row['Date'], '%d.%m.%Y').date()
-        today = (datetime.now(timezone.utc) + timedelta(hours=5)).date()
-        if not rate.is_finite() or not 1000 <= rate <= 100000 or not 0 <= (today-date).days <= 7:
-            raise ValueError()
-        return str(rate), date.isoformat()
-    except (httpx.HTTPError, ValueError, KeyError, TypeError, StopIteration, ArithmeticError):
-        raise HTTPException(503, 'Valyuta kursi olinmadi. Qayta urinib ko‘ring / Курс недоступен. Повторите попытку') from None
+    if not rate.is_finite() or not 1000 <= rate <= 100000 or not 0 <= (today-date).days <= 7:
+        raise ValueError()
+    return str(rate), date.isoformat()
+
+
+async def fetch_rate():
+    global _fx_cache
+    today = (datetime.now(timezone.utc) + timedelta(hours=5)).date()
+    if _fx_cache and _fx_cache[0] == today and time.monotonic() < _fx_cache[1]:
+        return _fx_cache[2]
+    # The Pages route reads CBU directly, never the checkout API.
+    urls = (RATE_URL, 'https://burando-japan.pages.dev/api/rate',
+            f'https://cbu.uz/ru/arkhiv-kursov-valyut/json/USD/{today.isoformat()}/',
+            'https://cbu.uz/ru/arkhiv-kursov-valyut/json/')
+    async with httpx.AsyncClient(timeout=4) as client:
+        for url in urls:
+            try:
+                response = await client.get(url)
+                response.raise_for_status()
+                value = checked_rate(response.json(), today)
+                _fx_cache = today, time.monotonic() + 900, value
+                return value
+            except (httpx.HTTPError, ValueError, KeyError, TypeError, StopIteration, ArithmeticError):
+                continue
+    raise HTTPException(503, 'Valyuta kursi olinmadi. Qayta urinib ko‘ring / Курс недоступен. Повторите попытку')
 
 
 def cart_hash(items):
