@@ -6,6 +6,7 @@ catalogue grid, so restarting a service doesn't redownload an entire store.
 import asyncio
 import base64
 import logging
+import hashlib
 import re
 from contextlib import asynccontextmanager, suppress
 from datetime import datetime, timezone
@@ -117,7 +118,7 @@ async def product_grid(client, urls, db):
 
 async def rows(client,ns,table,columns,*,private=False):
     result = []
-    field = 'code' if table == 'products' else 'sku'
+    field = 'code' if table in ('products','product_gallery') else 'sku'
     params = {'select':columns,'order':field+'.asc','limit':'500'}
     if table == 'products':
         params['active'] = 'eq.true'
@@ -173,7 +174,81 @@ async def update_catalog(ns):
                 r.raise_for_status()
 
 
+VIEWS = "burando_photo_views"
+
+
+def compact(grid):
+    raw = base64.b64decode(grid)
+    rgb = Image.frombytes("RGB", (20,20), raw[1:])
+    y, cb, cr = rgb.convert("YCbCr").split()
+    data = raw[:1] + y.resize((12,12),Image.Resampling.BOX).tobytes()
+    for ch in (cb,cr):
+        data += ch.resize((4,4),Image.Resampling.BOX).tobytes()
+    return base64.b64encode(data).decode("ascii")
+
+
+async def update_views(ns):
+    async with httpx.AsyncClient(timeout=25) as db, httpx.AsyncClient(timeout=8) as images:
+        products = await rows(db,ns,'products','code,images,category,name')
+        galleries = {r['code']: r for r in await rows(db,ns,'product_gallery','code,photos,choices',private=True)}
+        current = {r['sku']: r for r in await rows(db,ns,VIEWS,'sku,fingerprint,indexed_at',private=True)}
+        ready = {r['sku'] for r in await rows(db,ns,TABLE,'sku',private=True)}
+        def priority(p):
+            if re.search(r'coat|down parka',p['name'] or '',re.I): return 0
+            if p['category'] in ('oncloud','shoes'): return 1
+            if re.search(r'jacket|parka|pufftech',p['name'] or '',re.I): return 2
+            return 3
+        async def sample(url):
+            if url.startswith('https://image.uniqlo.com/'):
+                url = url.split('?')[0] + '?width=240'
+            elif url.startswith('https://salomon.jp/') and 'width=' not in url:
+                url += ('&' if '?' in url else '?')+'width=240'
+            grid = await catalog_grid(images,url,ns.SUPABASE_URL)
+            return compact(grid) if grid and has_contrast(grid) else None
+
+        async def index_one(p):
+            sku = p['code']
+            covers = ns.as_list(p['images'])
+            if not covers or sku not in ready: return
+            gallery = galleries.get(sku,{})
+            extra = [v.get('image') for v in gallery.get('choices') or [] if isinstance(v,dict)]
+            urls = covers[1:] + ns.as_list(gallery.get('photos')) + extra
+            unique = {}
+            for u in urls:
+                if safe_catalog_url(u,ns.SUPABASE_URL) and u!=covers[0]:
+                    unique.setdefault(u.split('?')[0],u)
+            urls = list(unique.values())[:40]
+            key = hashlib.sha256(('v1|'+covers[0]+'|'+'|'.join(urls)).encode()).hexdigest()
+            old = current.get(sku)
+            now = datetime.now(timezone.utc)
+            if old and old['fingerprint']==key and (now-datetime.fromisoformat(old['indexed_at'].replace('Z','+00:00'))).days < 7:
+                return
+            if not urls and not old: return
+            values = []
+            for u in urls:
+                val = await sample(u)
+                if val and val not in values: values.append(val)
+                await asyncio.sleep(.15)
+            if urls and not values: return
+            return dict(sku=sku,source_url=covers[0],samples=values,fingerprint=key,indexed_at=now.isoformat())
+
+        # Keep concurrent image decodes bounded and checkpoint small batches.
+        pending = sorted(products,key=priority)
+        for start in range(0,len(pending),5):
+            batch = await asyncio.gather(*(index_one(p) for p in pending[start:start+5]))
+            records = [r for r in batch if r]
+            if records:
+                res = await db.post(f'{ns.SUPABASE_URL}/rest/v1/{VIEWS}',json=records,
+                                    headers=ns.sb_headers(True,'resolution=merge-duplicates,return=minimal'))
+                res.raise_for_status()
+
+
 def install(app,ns):
+    @app.get('/api/photo-views')
+    async def photo_views():
+        async with httpx.AsyncClient(timeout=15) as db:
+            return await rows(db,ns,VIEWS,'sku,samples')
+
     @app.get('/api/photo-index')
     async def catalog_index():
         try:
@@ -181,10 +256,10 @@ def install(app,ns):
         except (httpx.HTTPError,ValueError):
             raise HTTPException(503,'Index not ready') from None
 
-    async def maintain():
+    async def maintain(update):
         while True:
             try:
-                await update_catalog(ns)
+                await update(ns)
             except Exception as exc:
                 log.warning('Catalog photo indexing deferred (%s)',type(exc).__name__)
                 await asyncio.sleep(300)
@@ -198,7 +273,7 @@ def install(app,ns):
         async with previous(application):
             task = None
             if ns.ENVIRONMENT.name=='production' and ns.SUPABASE_URL and ns.SUPABASE_SERVICE_KEY:
-                task = asyncio.create_task(maintain())
+                task = asyncio.gather(maintain(update_catalog),maintain(update_views))
             try:
                 yield
             finally:
@@ -207,4 +282,3 @@ def install(app,ns):
                     with suppress(asyncio.CancelledError):
                         await task
     app.router.lifespan_context = lifespan
-
