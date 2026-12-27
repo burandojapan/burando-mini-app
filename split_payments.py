@@ -29,7 +29,7 @@ def checked_rate(data, today):
     return str(rate), date.isoformat()
 
 
-async def fetch_rate():
+async def fetch_rate(rate_reader=None):
     global _fx_cache
     today = (datetime.now(timezone.utc) + timedelta(hours=5)).date()
     if _fx_cache and _fx_cache[0] == today and time.monotonic() < _fx_cache[1]:
@@ -48,6 +48,24 @@ async def fetch_rate():
                 return value
             except (httpx.HTTPError, ValueError, KeyError, TypeError, StopIteration, ArithmeticError):
                 continue
+    # The order API stores the server-verified CBU rate and its original date.
+    # Select only currency metadata. Never extend the date when reusing a rate.
+    if rate_reader is not None:
+        rows = await rate_reader('GET', 'orders', params={
+            'select':'exchange_date,exchange_rate', 'exchange_source':'eq.CBU',
+            'exchange_date':'gte.' + (today-timedelta(days=2)).isoformat(),
+            'order':'exchange_date.desc', 'limit':'50'}, timeout=5)
+        if rows:
+            try:
+                date = rows[0]['exchange_date']
+                rates = {Decimal(str(row['exchange_rate'])) for row in rows if row['exchange_date']==date}
+                if len(rates)==1:
+                    value = checked_rate(dict(source='CBU',date=date,rate=rates.pop()),today)
+                    if 0 <= (today-datetime.fromisoformat(date).date()).days <= 2:
+                        _fx_cache = today, time.monotonic()+120, value
+                        return value
+            except (ValueError, KeyError, TypeError, ArithmeticError):
+                pass
     raise HTTPException(503, 'Valyuta kursi olinmadi. Qayta urinib ko‘ring / Курс недоступен. Повторите попытку')
 
 
@@ -78,8 +96,8 @@ def read_quote(secret, token, items, total):
         raise HTTPException(409, 'Hisob muddati tugagan yoki savat o‘zgargan. Hisobni yangilang / Обновите расчёт заказа') from None
 
 
-async def make_quote(secret, items, total, *, promo="", subtotal=None, payment_plan="split_50"):
-    rate, date = await fetch_rate()
+async def make_quote(secret, items, total, *, promo="", subtotal=None, payment_plan="split_50", rate_reader=None):
+    rate, date = await fetch_rate(rate_reader) if rate_reader else await fetch_rate()
     # Round once for the entire cart. Remainder subtraction keeps the two parts exact.
     total_uzs = (total*Decimal(rate)).quantize(Decimal('1'), rounding=ROUND_HALF_UP)
     deposit = (total_uzs/2).quantize(Decimal('1'), rounding=ROUND_HALF_UP)

@@ -273,8 +273,8 @@ def install(app, ns):
             raise HTTPException(409, "Total changed; refresh cart")
         net = await discounted(db, items, total, payload.promo_code)
         if not payload.promo_code:
-            return await make_quote(ns.ADMIN_KEY, items, total, payment_plan=payload.payment_plan)
-        return await make_quote(ns.ADMIN_KEY, items, net, payment_plan=payload.payment_plan, promo=payload.promo_code, subtotal=total)
+            return await make_quote(ns.ADMIN_KEY, items, total, rate_reader=db, payment_plan=payload.payment_plan)
+        return await make_quote(ns.ADMIN_KEY, items, net, rate_reader=db, payment_plan=payload.payment_plan, promo=payload.promo_code, subtotal=total)
 
     @app.post("/api/order")
     async def checkout(order: Checkout, request: Request):
