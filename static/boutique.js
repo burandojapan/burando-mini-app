@@ -18,7 +18,10 @@
   const askRefund=()=>chat(T('Pulni qaytarish bo‘yicha yozish ↗','Уточнить возврат ↗'),T('Assalomu alaykum! Mahsulot qolmagan. To‘langan pulni qaytarish tartibini bilmoqchiman. Buyurtma kodim — ','Здравствуйте! Товара нет в наличии. Как вернуть оплату? Мой код заказа — '));
   const pick=(list,label)=>{const s=el('select');s.setAttribute('aria-label',label);for(const [value,title] of list)s.add(new Option(title,value));return s;};
   const product=id=>products.find(p=>p.id===id);
-  const catalog=()=>window.JapanCatalog.filter(p=>!products.some(v=>S.norm(v.title_uz)===S.norm(p.brand+' '+p.name)));
+  const catalog=()=>{
+    const known=new Set(products.map(p=>S.norm(p.title_uz)));
+    return window.JapanCatalog.filter(p=>!known.has(S.norm(p.brand+' '+p.name)));
+  };
   let config={},feedback=[],state='loading',panel=null,ctx={},history=[];
   const names=()=>({
     delivery:T('Yaponiyadan yetkazish','Доставка из Японии'),
@@ -246,10 +249,55 @@
     const shoe=['oncloud','shoes'].includes(p.category);
     const brand=p.brand||p.title_uz;
     const supported=shoe?S.series(brand,'M'):['clothes','clothing','uniqlo'].includes(p.category)&&/uniqlo/i.test(brand);
-    if(!supported||!p.sizes?.length)return;
+    if(!p.sizes?.length)return;
     const d=el('details',null,'b-fitting');
     d.append(el('summary',T('Menga qaysi razmer mos?','Какой размер мне подойдёт?')));
-    fitTool(d,p,brand);root.prepend(d);
+    root.prepend(d);
+    if(supported&&(shoe||p.sizes.some(v=>/^(XS|S|M|L|XL|[2-4]XL)$/i.test(v)))){
+      fitTool(d,p,brand);return;
+    }
+    const pane=el('div',null,'b-fit'),out=el('div',null,'b-result');
+    out.setAttribute('aria-live','polite');d.append(pane);
+    if(p.sizes.every(v=>/^(one size|free|f|os|osfa|универсальный)$/i.test(v))){
+      pane.append(el('p',T('Yagona o‘lcham. Buyurtmadan oldin model o‘lchamlarini aniqlashtiring.','Единый размер. Уточните мерки модели до заказа.')));return;
+    }
+    const child=p.category==='kids'&&p.sizes.every(v=>/^\d{2,3}(?:\(|$)/.test(v)&&parseInt(v)>=50);
+    const jp=shoe&&p.sizes.every(v=>+v>=15&&+v<=33);
+    const range=p.sizes.every(v=>/^\d{1,2}-\d{1,2}(?:cm)?$/.test(v))&&/sock|paypoq|носк/i.test(p.title_uz);
+    const field=el('label',child?T('Bolaning bo‘yi, sm','Рост ребёнка, см'):jp?T('Poyabzalingiz yorlig‘idagi JP, sm','JP на этикетке вашей обуви, см'):range?T('Oyoq uzunligi, sm','Длина стопы, см'):T('Shu brendda kiyadigan razmeringiz','Ваш размер у этой марки'));
+    const input=el('input');input.maxLength=24;input.placeholder=child?'120':jp||range?'25.5':p.sizes[0];
+    if(child||jp||range)input.inputMode='decimal';
+    field.append(input);
+    const fields=el('div',null,'b-fields');fields.append(field);
+    const check=()=>{
+      const raw=input.value.trim().toUpperCase().replace(',','.'),n=Number(raw);
+      out.replaceChildren();
+      const matched=p.sizes.filter(v=>{
+        if(!raw)return false;
+        if(jp)return n===+v;
+        if(child)return n>=parseInt(v)-5&&n<=parseInt(v)+5;
+        if(range){const [a,b]=v.split('-').map(parseFloat);return a<=n&&n<=b;}
+        return v.toUpperCase()===raw;
+      });
+      if(!matched.length)out.append(el('p',T('Mos belgi topilmadi. O‘lchamni admin bilan tekshiring.','Совпадений нет. Уточните размер у администратора.')));
+      for(const v of matched)offerSize(p,v,out);
+    };
+    input.oninput=()=>out.replaceChildren();
+    input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();check();}};
+    pane.append(fields,button(T('Tekshirish','Проверить'),check),out,
+      el('p',child?T('Bo‘yga yaqin yorliqlar ko‘rsatiladi (±5 sm). Model jadvali bilan tekshiring.','Показаны ближайшие отметки роста (±5 см). Сверьте с таблицей модели.'):T('Yorliq bo‘yicha solishtirish. Fason va qolip farq qilishi mumkin.','Сравнение по маркировке. Посадка может отличаться.')));
+  }
+  function offerSize(p,value,out){
+    const list=p.supplier?.matrix?.[colors(p)[detailColorIndex]];
+    const available=p.sizes.find(s=>String(s).toUpperCase()===String(value).toUpperCase()||(+s>0&&+s===+value));
+    if(!available||Array.isArray(list)&&!list.includes(available)){
+      out.append(el('p',value+' · '+T('Bu variant mavjud emas.','Этот вариант недоступен.')));return;
+    }
+    out.append(button(T('Tanlash · ','Выбрать · ')+localSize(available),()=>{
+      if(detailProduct!==p)return;
+      selectSize(available);
+      if(detailSize===available)showToast(T('Tanlandi · ','Выбрано · ')+localSize(available));
+    }));
   }
   function fitTool(root,p,brand){
     const isShoe=!/uniqlo/i.test(brand);
@@ -262,7 +310,7 @@
     const part=pick([['chest',T('Ustki kiyim','Верх')],['waist',T('Shim va yubka','Брюки и юбки')]],T('Kiyim turi','Вид одежды'));
     if(p&&/pants|jeans|chinos|culottes|skirt/i.test(p.title_uz))part.value='waist';
     if(system!=='nike'&&system!=='adidas')detail.append(sex);
-    if(!isShoe&&!p)detail.append(part);
+    if(!isShoe)detail.append(part);
     const field=(label,ph)=>{
       const wrap=el('label',label),i=el('input');i.type='text';i.inputMode='decimal';i.maxLength=6;i.autocomplete='off';i.placeholder=ph;wrap.append(i);detail.append(wrap);return i;
     };
@@ -291,12 +339,7 @@
     }
     detail.addEventListener('input',refresh);detail.addEventListener('change',refresh);refresh();
     const number=i=>/^\d{1,3}(?:[.,]\d{1,2})?$/.test(i.value.trim())?Number(i.value.trim().replace(',','.')):NaN;
-    function propose(value){
-      if(!p)return;
-      const available=p.sizes.find(s=>String(s).toUpperCase()===value);
-      if(available)out.append(button(T('Tanlash · ','Выбрать · ')+value,()=>{if(detailProduct===p){selectSize(available);showToast(T('Tanlandi · ','Выбрано · ')+value);}}));
-      else out.append(el('p',value+' · '+T('Bu modelda ro‘yxatda yo‘q.','Нет в списке этой модели.')));
-    }
+    function propose(value){if(p)offerSize(p,value,out);}
     function calculate(){
       out.replaceChildren();
       const unsure=()=>out.append(el('p',T('Bu qiymat jadval chegarasidan tashqarida. O‘lchovni tekshiring yoki adminga yozing.','Значение вне диапазона таблицы. Проверьте мерку или уточните у администратора.')));
@@ -304,7 +347,7 @@
         const r=S.shoe(brand,sex.value,number(foot));if(!r)return unsure();
         out.append(el('b',(isLabel?(on?'JP ':'CM ')+r.cm+' · ':'')+'EU '+r.eu),
           el('p',isLabel?T('Taxminiy moslik. Jadvaldagi sm yoki JP belgisi oyoq uzunligidan farq qilishi mumkin. Buyurtmadan oldin shu brenddagi mos poyabzal yorlig‘i bilan solishtiring.','Ориентир. Маркировка CM или JP может отличаться от длины стопы. Сверьте с ярлыком подходящей обуви этого бренда.'):T('Ikki qiymat orasida kattaroq razmer olindi.','Между двумя значениями выбран больший размер.')));
-        propose(on?r.cm:r.eu);
+        propose(p?.sizes?.every(v=>+v>=15&&+v<=33)?r.cm:r.eu);
       }else{
         if((height.value&&!(number(height)>=125&&number(height)<=225))||(weight.value&&!(number(weight)>0&&number(weight)<350)))return unsure();
         const note=[height.value&&number(height)+T(' sm',' см'),weight.value&&number(weight)+T(' kg',' кг')].filter(Boolean).join(' · ');

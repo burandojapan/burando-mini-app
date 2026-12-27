@@ -66,6 +66,15 @@
       cta:tr('O‘zbekistonga taxminan 7–10 kunda','В Узбекистан примерно за 7–10 дней'),
       action:()=>shop.open('delivery')
     }];
+    const campaigns=[
+      ['gu','GU',/hoodie|sweat|cardigan/i,tr('Har kun\nuchun GU','GU на\nкаждый день')],
+      ['salomon','Salomon',/xt-6|acs pro/i,tr('Shahar va\ntog‘ yo‘llari','Для города\nи троп')]
+    ];
+    for(const [key,name,pattern,title] of campaigns){
+      const items=all.filter(p=>p.brand===name&&p.image&&p.price>0);
+      const lead=items.find(p=>pattern.test(p.title_uz))||items[0];
+      if(lead)cards.push({key,name,mark:key,title,photo:lead.image,cta:view,action:()=>brand(key)});
+    }
     for(const [i,b] of managed.entries()){
       if(!b?.image)continue;
       const heading=b['title_'+lang]||b.title_uz||b.title_ru||'BURANDO';
@@ -73,17 +82,17 @@
         cta:b.link?tr('Ko‘rish','Смотреть'):'',href:b.link});
     }
     if(holiday(Date.now())&&gifts.length)cards.push({
-      key:'gifts',title:tr('Yangi yilga\nYaponiyadan sovg‘a','Подарки из Японии\nк Новому году'),
+      key:'gifts',title:tr('Yangi yil\nsovg‘alari','Подарки из Японии\nк Новому году'),
       cta:tr('Sovg‘a tanlash','Выбрать подарок'),action:()=>shop.open('gifts',gifts)
     });
-    if(winter.length)cards.push({
+    if(winter.length&&[11,0,1].includes(new Date(Date.now()+18000000).getUTCMonth()))cards.push({
       key:'winter',mark:'uniqlo',name:'UNIQLO',
-      title:tr('Qishki\nkolleksiya','Зимняя\nколлекция'),
+      title:tr('Qish uchun\nissiq kiyim','Зимняя\nколлекция'),
       photo:imageFor(winter,'BD-002169')?.image,cta:tr('Kolleksiyani ko‘rish','К коллекции'),
       action:()=>shop.open('winter',winter)
     });
     if(on.length)cards.push({
-      key:'on',mark:'on',name:'On Running',title:tr('Har qadamda\nqulaylik','Комфорт на\nкаждом шагу'),
+      key:'on',mark:'on',name:'On Running',title:tr('Yengil\nqadamlar','Комфорт на\nкаждом шагу'),
       photo:imageFor(on,'BD-000456')?.image,cta:view,action:()=>brand('oncloud')
     });
     cards.push({
@@ -106,7 +115,7 @@
       photo:imageFor(all,'BD-000453')?.image,
       cta:tr('Rasm tanlash','Выбрать фото'),action:()=>document.getElementById('openImageSearch').click()
     });
-    return cards;
+    return [...cards.filter(c=>c.key==='winter'),...cards.filter(c=>c.key!=='winter')];
   }
   function picture(src,cls){
     const img=make('img',cls);

@@ -207,7 +207,7 @@
     e.preventDefault();edit.x+=keys[e.key][0]*.08/edit.zoom;edit.y+=keys[e.key][1]*.08/edit.zoom;draw();
   };
   async function index(signal){
-    if(cached&&Date.now()-cachedAt<300000&&cached.size>=products.length)return cached;
+    if(cached&&Date.now()-cachedAt<(cached.size>=products.length?300000:60000))return cached;
     const response=await fetch('/api/photo-index',{method:'GET',cache:'no-store',signal});
     if(!response.ok)throw Error('Index not available');
     const rows=await response.json();
@@ -247,9 +247,9 @@
         if(controller===current)feedback.textContent=text('Solishtirildi','Сравнили')+' · '+n+' / '+total;
       });
       if(controller!==current||current.signal.aborted)return;
-      if(!matches.checked)throw Error('No images available');
+      if(!matches.checked){feedback.textContent=text('Bu toifada rasmlar hali tayyor emas. Barcha toifalarni tanlang.','В этой категории пока нет фото. Выберите все категории.');return;}
       if(!matches.ids.length){
-        feedback.textContent=text('O‘xshashi topilmadi. Mahsulotni yaqinlashtiring yoki toifani o‘zgartiring.','Похожих товаров нет. Приблизьте товар или измените категорию.');return;
+        feedback.textContent=matches.checked+'/'+matches.total+' · '+text('O‘xshashi topilmadi. Mahsulotni yaqinlashtiring yoki toifani o‘zgartiring.','Похожих товаров нет. Приблизьте товар или измените категорию.');return;
       }
       apply(matches,picture);
     }catch{

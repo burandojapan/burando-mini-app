@@ -98,3 +98,20 @@ body.search-mode #showcase { display:none!important }
   .sc-dot::after {transition:width .2s}
   @keyframes sc-arrive {from{opacity:.55;transform:translateY(4px)}to{opacity:1;transform:none}}
 }
+
+[data-theme=gu] .sc-slide{background:linear-gradient(112deg,#fff6df 52%,#ffc941 52%);color:#132e58}
+[data-theme=gu] .sc-cta{background:#14376a}
+[data-theme=salomon] .sc-slide{background:linear-gradient(125deg,#e9f1e9 49%,#bcd1c7 49%,#d9e4dc 75%);color:#102f29}
+[data-theme=salomon] .sc-cta{background:#124337}
+[data-theme=salomon] .sc-picture{transform:rotate(-10deg);right:6%}
+[data-theme=winter] .sc-slide{background:radial-gradient(circle at 78% 48%,#fff 0 25%,transparent 25.3%),linear-gradient(115deg,#e5f1ff,#94b7dc);color:#102d4c}
+[data-theme=winter] .sc-cta{background:#9c2135}
+#showcase :is(.sc-prev,.sc-next,.sc-toggle){width:40px;height:40px}
+#showcase .sc-dot{height:40px}
+#showcase .sc-copy{padding-bottom:6px}
+#sizeGuide .b-fields input,#searchPanel #search{font-size:16px}
+#sizeGuide .b-action,#sizeGuide summary{min-height:44px}
+#sizeGuide summary{padding-block:12px}
+#sizeGuide :focus-visible,#products :focus-visible{outline:3px solid #1468ac;outline-offset:2px}
+@media(max-width:380px){#showcase .sc-title{font-size:5.6vw}#showcase .sc-copy{gap:6px}#showcase .sc-cta{font-size:11px;padding:7px 10px}}
+@media(prefers-reduced-motion:reduce){#showcase *,#products *,#productModal *{transition:none!important;animation:none!important;scroll-behavior:auto!important}}

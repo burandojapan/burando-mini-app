@@ -133,7 +133,7 @@ async function load() {
     renderProducts();
     renderCart();
     document.querySelector('#v7Loading').hidden = true;
-    for (const size of [...new Set(products.flatMap(p => p.sizes || []))]) { const option = document.createElement('option'); option.value = size; option.textContent = size; document.querySelector('#sizeFilter').append(option); }
+    for (const size of [...new Set(products.flatMap(p => p.sizes || []))]) { const option = document.createElement('option'); option.value = size; option.textContent = localSize(size); document.querySelector('#sizeFilter').append(option); }
     const params = new URLSearchParams(location.search);
     const launch=params.get('tgWebAppStartParam') || tg?.initDataUnsafe?.start_param || '';
     const item=params.get('product') || (/^BD-[0-9]{1,12}$/.test(launch) ? launch : '');
@@ -152,11 +152,11 @@ function bind() {
   // Japan catalog pictures can live on either of the two official image paths.
   document.addEventListener('error',e=>{
     const img=e.target;
-    if(img?.tagName!=='IMG'||!img.src.startsWith('https://image.uniqlo.com/UQ/ST3/'))return;
+    if(img?.tagName!=='IMG'||!['GU','UQ'].some(x=>img.src.startsWith('https://image.uniqlo.com/'+x+'/ST3/')))return;
     const match=img.src.match(/\/(jp|AsianCommon)\/imagesgoods\/(\d+)\/item\/(?:jp)?goods_(\d{2})_\2_3x4\.jpg(?:\?.*)?$/);
     if(!match||img.dataset.uqRetry===img.src)return;
     const [,folder,id,c]=match;
-    const fallback='https://image.uniqlo.com/UQ/ST3/'+(folder==='jp'?'AsianCommon':'jp')+'/imagesgoods/'+id+'/item/'+(folder==='jp'?'':'jp')+'goods_'+c+'_'+id+'_3x4.jpg?width=600';
+    const fallback='https://image.uniqlo.com/'+img.src.split('/')[3]+'/ST3/'+(folder==='jp'?'AsianCommon':'jp')+'/imagesgoods/'+id+'/item/'+(folder==='jp'?'':'jp')+'goods_'+c+'_'+id+'_3x4.jpg?width=600';
     img.dataset.uqRetry=fallback;
     img.src=fallback;
   },true);
@@ -220,7 +220,9 @@ function bind() {
 function translate() {
   const t = T[lang];
   document.documentElement.lang = lang;
+  for(const opt of $('#sizeFilter').options)if(opt.value)opt.textContent=localSize(opt.value);
   $("#langBtn").textContent = lang === "uz" ? "UZ / RU" : "RU / UZ";
+  $("#cartBtn").setAttribute('aria-label',t.cart+' · '+$("#cartCount").textContent);
   $("#search").placeholder = t.search;
   $("#cartTitle").textContent = t.cart;
   $("#totalLabel").textContent = t.total;
@@ -334,8 +336,42 @@ function matchesCatalogCategory(p, category) {
   return category === "shoes" && p.category === "oncloud";
 }
 
+function localSize(value){
+  const ru=lang==='ru';
+  return String(value).replace('首周り',ru?'Ворот ':'Yoqa ').replace('着丈',ru?'Длина ':'Uzunlik ')
+    .replace(/ヶ月/g,ru?' мес.':' oy').replace(/歳/g,ru?' лет':' yosh').replace(/cm/g,ru?' см':' sm');
+}
 function catalogText(value) {
-  return value.toLowerCase().replace(/[‘’ʻʼ`'´]/g,'').replace(/ё/g,'е').replace(/[-–|_/]+/g,' ').trim();
+  return String(value).normalize('NFKC').toLowerCase().replace(/[‘’ʻʼ`'´]/g,'').replace(/ё/g,'е').replace(/(\d),(\d)/g,'$1.$2').replace(/[^\p{L}\p{N}.]+/gu,' ').trim();
+}
+const searchIndex=new WeakMap();
+const aliasesForSearch=new Map([
+  ['найк','nike'],['адидас','adidas'],['асикс','asics'],['юникло','uniqlo'],['уникло','uniqlo'],
+  ['саломон','salomon'],['оницука','onitsuka'],['тайгер','tiger'],['кроссовки','sneakers'],
+  ['кроссовка','sneakers'],['krossovka','sneakers'],['krasovka','sneakers'],['krossovkalar','sneakers'],
+  ['футболка','t shirt'],['futbolka','t shirt'],['kurtka','jacket'],['куртка','jacket'],
+  ['черный','black'],['черная','black'],['черные','black'],['qora','black'],
+  ['oq','white'],['белая','white'],['белый','white'],['белые','white']
+]);
+function matchesSearch(p,terms){
+  let entry=searchIndex.get(p);
+  if(!entry){
+    const shoes=['shoes','oncloud'].includes(p.category);
+    const name=catalogText([p.title_uz,p.title_ru,p.brand,p.id].join(' '));
+    const text=catalogText([name,p.desc_uz,p.desc_ru,p.searchExtras,...(p.colors_uz||[]),...(p.colors_ru||[]),
+      shoes?'oyoq kiyim обувь':'',shoes&&!/boot|loafer|sandal|slipper|brogue/i.test(name)?'sneakers':''].join(' '));
+    entry={text,compact:name.replace(/\s/g,''),words:new Set(text.split(' ')),brand:catalogText(p.brand||'')};
+    searchIndex.set(p,entry);
+  }
+  if(terms.length===2&&terms[0]==='bd')return p.id.toLowerCase()==='bd-'+terms[1];
+  return terms.every(t=>{
+    if(t==='gu'||t==='on')return entry.brand===t;
+    if(/^(?:xs|s|m|l|xl|xxl|[2-5]xl)$/.test(t))return p.sizes?.some(v=>v.toLowerCase()===t);
+    if(/^\d+(?:\.\d+)?$/.test(t))return entry.words.has(t)||p.sizes?.some(v=>Number(v)===Number(t))||entry.compact.endsWith('bd'+t);
+    const alt=aliasesForSearch.get(t);
+    return (t.length<=2?entry.words.has(t):entry.text.includes(t)||entry.compact.includes(t))||
+      !!alt&&(entry.text.includes(alt)||entry.compact.includes(alt.replace(/\s/g,'')));
+  });
 }
 const uqAudience = {
   men:['Erkaklar','Мужчины'],women:['Ayollar','Женщины'],unisex:['Uniseks','Унисекс'],
@@ -453,8 +489,7 @@ function renderProducts() {
     if(what && p.uniqlo?.kind!==what)return false;
     if(!matchesCatalogCategory(p, activeCategory))return false;
     if(!terms.length)return true;
-    const text = catalogText(`${title(p)} ${desc(p)} ${p.title_uz} ${p.id} ${p.brand || ""} ${p.searchExtras || ""}`);
-    return terms.every(term=>text.includes(term));
+    return matchesSearch(p,terms);
   });
 
   if($('#sortProducts').value==='personal' && activeCategory==='All' && !terms.length && !who && !what &&
@@ -653,10 +688,10 @@ function renderProductDetail() {
 
   const sizes = detailProduct.sizes || [];
   $("#sizeBlock").style.display = sizes.length ? "block" : "none";
-  $("#selectedSizeText").textContent = detailSize || t.selectSize;
+  $("#selectedSizeText").textContent = localSize(detailSize) || t.selectSize;
   $("#sizeOptions").innerHTML = sizes.map(size => `
     <button class="variant-btn ${size === detailSize ? "active" : ""}" type="button" aria-pressed="${size === detailSize}" data-detail-size="${escAttr(size)}">
-      ${esc(size)}
+      ${esc(localSize(size))}
     </button>
   `).join("");
 
@@ -694,7 +729,7 @@ function selectSize(size) {
   const valid=detailProduct.supplier?.matrix?.[colors(detailProduct)[detailColorIndex]];
   if(Array.isArray(valid)&&!valid.includes(size))return;
   detailSize = size;
-  $("#selectedSizeText").textContent = size;
+  $("#selectedSizeText").textContent = localSize(size);
   document.querySelectorAll("#sizeOptions .variant-btn").forEach(el => {
     el.classList.toggle("active", el.dataset.detailSize===size);
     el.setAttribute('aria-pressed',String(el.dataset.detailSize===size));
@@ -706,6 +741,7 @@ function selectColor(index) {
   const list = colors(detailProduct);
   if (!list[index]) return;
   detailColorIndex = index;
+  $("#sizeGuide .b-result")?.replaceChildren();
   variantState();
   presentAlternatives(detailProduct);
   $("#selectedColorText").textContent = list[index] || "";
@@ -790,6 +826,7 @@ function renderCart() {
   const total = list.reduce((sum, x) => sum + x.price * x.qty, 0);
 
   $("#cartCount").textContent = count;
+  $("#cartBtn").setAttribute("aria-label",T[lang].cart+" · "+count);
   const totalUzs=window.BurandoShop?.uzs(total);
   $("#cartTotal").innerHTML = `${money(total,list.every(x=>x.uniqlo)?list[0]:null)}${totalUzs!=null?`<small class="cart-uzs">≈ ${esc(moneyUzs(totalUzs))}</small>`:''}`;
   $("#checkoutBtn").disabled = !count;
