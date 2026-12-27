@@ -22,7 +22,11 @@ from v7_security import MAX_RECEIPT_BYTES
 TABLE = "burando_photo_index"
 SOURCES = {
     "images.unsplash.com": "/photo-",
-    "image.uniqlo.com": "/UQ/ST3/",
+    "image.uniqlo.com": ("/UQ/ST3/", "/GU/ST3/"),
+    "salomon.jp": "/cdn/shop/files/",
+    "images.asics.com": "/is/image/asics/",
+    "dms.deckers.com": "/ugg/image/upload/",
+    "nb.scene7.com": "/is/image/NB/",
     "asics.scene7.com": "/is/image/asics/",
     "images.ctfassets.net": "/hnk2vsx53n6l/",
     "assets.adidas.com": "/images/",
@@ -62,12 +66,15 @@ def grid_data(data):
 
 
 def photo_sources(url):
+    if url.startswith("https://salomon.jp/cdn/shop/files/") and "width=" not in url:
+        yield url + ("&" if "?" in url else "?") + "width=400"
     yield url
-    match = re.fullmatch(r'https://image\.uniqlo\.com/UQ/ST3/(jp|AsianCommon)/imagesgoods/(\d+)/item/(?:jp)?goods_(\d{2})_\2_3x4\.jpg(?:\?.*)?',url)
+    match = re.fullmatch(r'https://image\.uniqlo\.com/(?:UQ|GU)/ST3/(jp|AsianCommon)/imagesgoods/(\d+)/item/(?:jp)?goods_(\d{2})_\2_3x4\.jpg(?:\?.*)?',url)
     if match:
         folder,sku,color = match.groups()
         other,prefix = ('AsianCommon','') if folder=='jp' else ('jp','jp')
-        yield f'https://image.uniqlo.com/UQ/ST3/{other}/imagesgoods/{sku}/item/{prefix}goods_{color}_{sku}_3x4.jpg?width=600'
+        brand = url.split('/')[3]
+        yield f'https://image.uniqlo.com/{brand}/ST3/{other}/imagesgoods/{sku}/item/{prefix}goods_{color}_{sku}_3x4.jpg?width=600'
 
 
 async def catalog_grid(client, url, db):
@@ -184,3 +191,4 @@ def install(app,ns):
                     with suppress(asyncio.CancelledError):
                         await task
     app.router.lifespan_context = lifespan
+
