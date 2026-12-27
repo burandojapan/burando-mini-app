@@ -94,30 +94,112 @@
     if(group==='clothes')return ['clothing','clothes'].includes(p.category);
     return !group||p.category===group;
   }
-  async function rank(query,items,grids,group,signal,progress=()=>{}){
+  // Find the large uninterrupted picture between UI bands in a phone screenshot.
+  function photoBox(data,w,h){
+    if(h<1.48*w||w<90)return null;
+    function segment(values,min){
+      let best=0,begin=0,end=0,start=0,gap=0;
+      for(let i=0;i<values.length;i++){
+        if(values[i]<min){if(++gap>Math.max(2,Math.round(w*.006)))start=i+1;continue;}
+        gap=0;
+        if(i+1-start>best){begin=start;end=i+1;best=end-begin;}
+      }
+      return [begin,end];
+    }
+    const rows=new Uint16Array(h),cols=new Uint16Array(w);
+    const ink=i=>data[i]+data[i+1]+data[i+2]<747;
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(ink((y*w+x)*4))rows[y]++;
+    const [top,end]=segment(rows,.32*w);
+    if(end-top<.42*w||end-top>1.55*w||top<h*.03||end>h*.97)return null;
+    for(let y=top;y<end;y++)for(let x=0;x<w;x++)if(ink((y*w+x)*4))cols[x]++;
+    const [left,right]=segment(cols,.38*(end-top));
+    if(right-left<.38*w)return null;
+    return [left,top,right-left,end-top];
+  }
+  // Match the server's luma grid and coarse chroma channels.
+  function signature(q){
+    const v=new Uint8Array(177);
+    v[0]=q.ratio;
+    for(const n of [12,4]){
+      for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+        let r=0,g=0,b=0,count=0;
+        for(let j=round(y*20/n);j<round((y+1)*20/n);j++)
+          for(let i=round(x*20/n);i<round((x+1)*20/n);i++){
+            const k=(j*20+i)*3;
+            r+=q.rgb[k];g+=q.rgb[k+1];b+=q.rgb[k+2];count++;
+          }
+        const l=(.299*r+.587*g+.114*b)/count;
+        if(n===12)v[1+y*n+x]=round(l);
+        else{
+          v[145+y*n+x]=clamp(round(128+.564*(b/count-l)),0,255);
+          v[161+y*n+x]=clamp(round(128+.713*(r/count-l)),0,255);
+        }
+      }
+    }
+    return v;
+  }
+  function compare(a,b){
+    let raw=0,mirror=0,chroma=0,flipped=0,ma=0,mb=0,aa=0,bb=0,ab=0,rev=0;
+    for(let i=1;i<=144;i++){
+      const x=a[i],y=b[i],z=b[i+11-2*((i-1)%12)];
+      raw+=Math.abs(x-y);mirror+=Math.abs(x-z);
+      ma+=x;mb+=y;aa+=x*x;bb+=y*y;ab+=x*y;rev+=x*z;
+    }
+    for(let i=145;i<177;i++){
+      chroma+=Math.abs(a[i]-b[i]);flipped+=Math.abs(a[i]-b[i+3-2*((i-145)%4)]);
+    }
+    const delta=Math.abs(a[0]-b[0])/255;
+    const pixel=Math.min(raw,mirror)/36720,c=Math.min(chroma,flipped)/4096;
+    const scale=Math.sqrt(Math.max(1,(aa-ma*ma/144)*(bb-mb*mb/144)));
+    const shape=1-clamp((Math.max(ab,rev)-ma*mb/144)/scale,0,1);
+    return Math.min(pixel*1.32+.45*c+.18*delta, .19*shape+.50*pixel+.32*c+.1*delta);
+  }
+  function sampleBytes(s){
+    if(typeof s!=='string'||s.length!==236)return null;
+    try{
+      const raw=atob(s);if(raw.length!==177)return null;
+      const v=new Uint8Array(177);
+      for(let i=0;i<177;i++)v[i]=raw.charCodeAt(i);
+      return v;
+    }catch{return null;}
+  }
+  async function rank(query,items,grids,group,signal,progress=()=>{},views=new Map()){
     const candidates=items.filter(p=>p.active!==false&&inCategory(p,group));
-    const scores=[],seen=new Set();
-    let checked=0;
+    const scores=[],key=signature(query),previews=new Map();
+    let checked=0,photos=0;
     for(let i=0;i<candidates.length;i++){
       if(signal.aborted)throw new DOMException('Cancelled','AbortError');
-      const p=candidates[i],grid=grids.get(p.id);
-      if(grid){
-        const sample=unpack(grid);
-        if(sample&&!sample.uniform){checked++;scores.push([p.id,distance(query,sample),grid]);}
+      const p=candidates[i],sample=unpack(grids.get(p.id));
+      let score=Infinity;
+      if(sample&&!sample.uniform){
+        score=Math.min(distance(query,sample),compare(key,signature(sample)));
+        photos++;
       }
-      if((i+1)%120===0){
-        progress(i+1,candidates.length);
-        await new Promise(r=>setTimeout(r,0));
+      for(const raw of views.get(p.id)||[]){
+        const tagged=typeof raw==='string'&&raw.length===238;
+        const slot=tagged?Number(raw.slice(0,2)):0;
+        const alt=sampleBytes(tagged?raw.slice(2):raw);
+        if(alt){
+          photos++;
+          const d=compare(key,alt);
+          if(d<score){
+            score=d;
+            previews.delete(p.id);
+            if(slot>0&&p.images?.[slot]&&Object.values(p.color_images||{}).includes(p.images[slot])){
+              previews.set(p.id,p.images[slot]);
+            }
+          }
+        }
+      }
+      if(Number.isFinite(score)){checked++;scores.push([p.id,score]);}
+      if((i+1)%100===0){
+        progress(i+1,candidates.length);await new Promise(r=>setTimeout(r,0));
       }
     }
-    const ids=[];
     scores.sort((a,b)=>a[1]-b[1]);
-    const cutoff=Math.min(.35,(scores[0]?.[1]??0)+.16);
-    for(const [id,d,grid] of scores){
-      if(d>cutoff||ids.length===24)break;
-      if(!seen.has(grid)){seen.add(grid);ids.push(id);}
-    }
-    return {ids,checked,total:candidates.length};
+    const best=scores[0]?.[1]??1;
+    const ids=scores.filter(([,d],i)=>i<12||d<=best+.13).slice(0,36).map(([id])=>id);
+    return {ids,checked,total:candidates.length,photos,best,previews};
   }
-  window.VisualMatch={fromCanvas,unpack,distance,rank,inCategory};
+  window.VisualMatch={fromCanvas,unpack,distance,rank,inCategory,photoBox,signature,compare};
 })();

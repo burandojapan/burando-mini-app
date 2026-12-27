@@ -86,3 +86,8 @@ body.photo-results .section-title {scroll-margin-top:189px}
 @media(prefers-reduced-motion:reduce){
   #imageSearchModal,#imageSearchModal .image-search-card {transition:none}
 }
+
+#imageSearchModal #photoCropToggle{width:100%;min-height:40px;padding:6px 10px;color:#16486c;background:#eaf4fa;border-radius:12px;margin-bottom:8px;font-size:14px}
+#imageSearchModal .photo-filter+.photo-filter{margin-top:7px}
+#imageSearchModal .photo-filter select{font-size:16px}
+#imageSearchResult strong{font-size:14px;line-height:1.25}

@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="/static/boutique.css?v=26.4">
   <link rel="stylesheet" href="/static/brand-nav.css?v=19">
   <link rel="stylesheet" href="/static/showcase.css?v=27.1">
-  <link rel="stylesheet" href="/static/image-search.css?v=16">
+  <link rel="stylesheet" href="/static/image-search.css?v=28.1">
   <link rel="stylesheet" href="/static/payment.css?v=17">
 </head>
 <body>
@@ -335,12 +335,14 @@
         <button id="photoMore" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg></button>
         <button id="photoReset" type="button"></button>
       </div>
+      <button type="button" id="photoCropToggle" hidden></button>
       <label class="photo-filter"><span id="photoCategoryLabel"></span>
         <select id="photoCategory">
           <option value=""></option><option value="shoes"></option><option value="clothes"></option>
           <option value="kids"></option><option value="accessories"></option>
         </select>
       </label>
+      <label class="photo-filter"><span id="photoBrandLabel"></span><select id="photoBrand"></select></label>
     </div>
     <p id="imageSearchFeedback" role="status" aria-live="polite"></p>
     <div id="photoCommands" hidden>
@@ -401,8 +403,8 @@
 <script src="/static/v7.js?v=26.4"></script>
 <script src="/static/storefront-ui.js?v=26.4"></script>
 <script src="/static/catalog-tools.js?v=12"></script>
-<script src="/static/visual-match.js?v=16"></script>
-<script src="/static/image-search.js?v=27.1"></script>
+<script src="/static/visual-match.js?v=28.1"></script>
+<script src="/static/image-search.js?v=28.1"></script>
 <script src="/static/marketplace.js?v=26.4"></script>
 <script src="/static/telegram-link.js?v=7.18"></script>
 <script src="/static/split-payments.js?v=26.4"></script>
