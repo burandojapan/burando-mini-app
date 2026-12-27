@@ -218,7 +218,7 @@ async def update_views(ns):
                 if safe_catalog_url(u,ns.SUPABASE_URL) and u!=covers[0]:
                     unique.setdefault(u.split('?')[0],u)
             urls = list(unique.values())[:40]
-            key = hashlib.sha256(('v1|'+covers[0]+'|'+'|'.join(urls)).encode()).hexdigest()
+            key = hashlib.sha256(('v2|'+covers[0]+'|'+'|'.join(urls)).encode()).hexdigest()
             old = current.get(sku)
             now = datetime.now(timezone.utc)
             if old and old['fingerprint']==key and (now-datetime.fromisoformat(old['indexed_at'].replace('Z','+00:00'))).days < 7:
@@ -227,20 +227,39 @@ async def update_views(ns):
             values = []
             for u in urls:
                 val = await sample(u)
-                if val and val not in values: values.append(val)
+                if val:
+                    slot = covers.index(u) if u in covers and covers.index(u)<100 else 0
+                    values.append(f'{slot:02d}'+val)
                 await asyncio.sleep(.15)
             if urls and not values: return
             return dict(sku=sku,source_url=covers[0],samples=values,fingerprint=key,indexed_at=now.isoformat())
 
-        # Keep concurrent image decodes bounded and checkpoint small batches.
-        pending = sorted(products,key=priority)
-        for start in range(0,len(pending),5):
-            batch = await asyncio.gather(*(index_one(p) for p in pending[start:start+5]))
-            records = [r for r in batch if r]
+        # Short batches save progress even when some suppliers respond slowly.
+        pending = iter(sorted(products,key=priority))
+        async def lane():
+            records = []
+            for p in pending:
+                row = await index_one(p)
+                if row:
+                    records.append(row)
+                    if len(records)>=3:
+                        await checkpoint(records)
+                        records = []
             if records:
-                res = await db.post(f'{ns.SUPABASE_URL}/rest/v1/{VIEWS}',json=records,
+                await checkpoint(records)
+
+        async def checkpoint(records):
+            res = await db.post(f'{ns.SUPABASE_URL}/rest/v1/{VIEWS}',json=records,
                                     headers=ns.sb_headers(True,'resolution=merge-duplicates,return=minimal'))
-                res.raise_for_status()
+            res.raise_for_status()
+
+        tasks = [asyncio.create_task(lane()) for _ in range(7)]
+        try:
+            await asyncio.gather(*tasks)
+        finally:
+            for task in tasks:
+                task.cancel()
+            await asyncio.gather(*tasks,return_exceptions=True)
 
 
 def install(app,ns):
