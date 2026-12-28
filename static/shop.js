@@ -158,6 +158,46 @@ window.BurandoShop = (()=>{
   }
   // Only combine exact XT-6 EXPANSE listings, excluding GTX and other XT-6 builds.
   const expanse=p=>p.brand==='Salomon'&&/^Salomon XT-6 EXPANSE · /i.test(p.title_uz);
+  // Fetch once per session, and only when a product is opened.
+  let specIndex;
+  const fields={
+    material:['Material va tarkib','Материал и состав'],upper:['Ustki qism','Верх'],
+    design:['Xususiyatlari','Особенности'],fit:['Bichim','Посадка'],shape:['Siluet','Силуэт'],
+    thickness:['Mato qalinligi','Плотность ткани'],opacity:['Shaffoflik','Прозрачность'],
+    pockets:['Cho‘ntaklar','Карманы'],waist:['Bel qismi','Пояс'],lining:['Astar','Подкладка'],
+    mid:['Amortizatsiya','Амортизация'],sole:['Taglik','Подошва'],laces:['Bog‘ich','Шнуровка'],
+    water:['Suvdan himoya','Защита от воды'],weight:['Vazni','Вес'],drop:['Tovon va old qism farqi','Перепад высоты'],
+    dimensions:['O‘lchamlari','Габариты'],volume:['Sig‘imi','Объём'],origin:['Ishlab chiqarilgan joy','Страна производства'],
+    care:['Parvarish','Уход']
+  };
+  async function loadFacts(p,host) {
+    try {
+      specIndex ||= fetch('/static/specs.json?v=31').then(r=>{
+        if(!r.ok)throw Error('Product details unavailable');
+        return r.json();
+      });
+      const {items,values}=await specIndex;
+      if(detailProduct!==p||!host.isConnected)return;
+      const item=items[p.id];
+      if(!item||item[1] !== (p.uniqlo?.ref||p.title_uz))return;
+      const [sku,,facts]=item;
+      host.dataset.ref=sku;
+      variantFacts(p);
+      if(facts.material!==undefined)host.closest('#useGuide').classList.add('has-composition');
+      for(const [key,labels] of Object.entries(fields)){
+        const pair=values[facts[key]];
+        if(!pair)continue;
+        const value=tr(...pair);
+        const dt=el('dt','',tr(...labels)),dd=el('dd');
+        if(value.length>240){
+          const more=el('details');
+          more.append(el('summary','',tr('Tarkibni to‘liq ko‘rish','Полный состав')),el('div','',value));
+          dd.append(more);
+        }else dd.textContent=value;
+        host.append(dt,dd);
+      }
+    }catch{specIndex=null;}
+  }
   function variantFacts(p) {
     const host=$('#variantFacts');
     if(!host||host.dataset.sku!==p.id)return;
@@ -168,7 +208,7 @@ window.BurandoShop = (()=>{
     const row=(label,value)=>{
       if(value)host.append(el('dt','',label),el('dd','',value));
     };
-    const ref=p.uniqlo?.ref||p.desc_uz?.match(/\bE\d{6}-\d{3}(?:\/\d{2})?|\bL\d{6,8}\b|\b\d{4}[A-Z]\d{3}-\d{3}\b/)?.[0];
+    const ref=p.uniqlo?.ref||$('#modelFacts')?.dataset.ref||p.desc_uz?.match(/\bE\d{6}-\d{3}(?:\/\d{2})?|\bL\d{6,8}\b|\b\d{4}[A-Z]\d{3}-\d{3}\b/)?.[0];
     row(tr('Brend','Бренд'),p.brand||(/^BIRKENSTOCK /i.test(p.title_uz)?'BIRKENSTOCK':''));
     const audience={men:['Erkaklar','Мужчины'],women:['Ayollar','Женщины'],kids:['Bolalar','Дети'],baby:['Chaqaloqlar','Малыши'],unisex:['Uniseks','Унисекс']};
     const who=p.uniqlo?.who;
@@ -192,7 +232,9 @@ window.BurandoShop = (()=>{
       });
       guide.prepend(skip);
     }
-    guide.append(facts);variantFacts(p);
+    const model=el('dl','product-facts');model.id='modelFacts';
+    guide.append(facts,model);variantFacts(p);
+    loadFacts(p,model);
     if(!expanse(p))return;
     // Salomon XT-6 EXPANSE, LG9334. Weight is article-specific.
     // https://www.salomon.com/en-gb/product/xt-6-expanse-lg9334/L47724200

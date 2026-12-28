@@ -122,3 +122,8 @@ main #products .product-info h3{display:block;min-height:0;margin:0}
 .model-colors img {display:block;width:100%;height:65px;object-fit:contain;margin-bottom:5px}
 @media(max-width:360px){.model-colors {grid-template-columns:repeat(2,minmax(0,1fr))}.product-facts :is(dt,dd){font-size:12px}}
 #useGuide .jump-sizes {color:#b41930;background:#fff1f3;border:0;padding:10px 14px;border-radius:12px;min-height:44px;font-size:14px;font-weight:650;margin-bottom:5px}
+
+#modelFacts dd {white-space:pre-line;font-weight:500}
+#modelFacts summary {color:#ab1530;font-weight:650;cursor:pointer;padding:8px 0}
+#modelFacts details[open] > div {padding-top:6px}
+#useGuide.has-composition + #sourceDetails {display:none}
