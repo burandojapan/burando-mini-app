@@ -106,3 +106,19 @@ main #products .product-info h3{display:block;min-height:0;margin:0}
 #planPicker button[aria-pressed=true] b{color:#ffdf97}
 #splitQuote:empty{display:none}
 #splitQuote .plan-now{display:block;color:#116550;font-size:24px;font-weight:750}
+
+#useGuide {min-width:0;grid-template-columns:minmax(0,1fr);gap:10px;margin:18px 0}
+#useGuide>strong {font-size:16px;letter-spacing:-.25px;line-height:1.3}
+#useGuide #detailDesc {white-space:pre-line;overflow-wrap:anywhere;margin:0}
+#useGuide .product-facts {display:grid;grid-template-columns:36% minmax(0,1fr);background:#f6f7f9;border-radius:15px;padding:2px 13px;margin:0 0 8px}
+#useGuide .product-facts:empty {display:none}
+.product-facts :is(dt,dd) {font-size:13px;line-height:1.5;margin:0;padding:10px 0;color:#101f34;overflow-wrap:anywhere}
+.product-facts dt {padding-right:9px;color:#536477}
+.product-facts dd {font-weight:550}
+.product-facts :nth-child(n+3) {border-top:1px solid #dee5ec}
+.model-colors {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-bottom:10px}
+.model-colors button {border:1px solid #dee5ec;border-radius:13px;background:white;color:#101f34;padding:6px;font-size:11px;line-height:1.35;overflow-wrap:anywhere;min-height:46px}
+.model-colors button:active {border-color:#cd2038}
+.model-colors img {display:block;width:100%;height:65px;object-fit:contain;margin-bottom:5px}
+@media(max-width:360px){.model-colors {grid-template-columns:repeat(2,minmax(0,1fr))}.product-facts :is(dt,dd){font-size:12px}}
+#useGuide .jump-sizes {color:#b41930;background:#fff1f3;border:0;padding:10px 14px;border-radius:12px;min-height:44px;font-size:14px;font-weight:650;margin-bottom:5px}

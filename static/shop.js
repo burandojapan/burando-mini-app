@@ -100,6 +100,7 @@ window.BurandoShop = (()=>{
   }
   function selection(){
     const p=detailProduct;if(!p)return;
+    variantFacts(p);
     const c=colors(p)[detailColorIndex],warning=$('#photoWarning');
     const sz=p.sizes?.length&&!detailSize;
     const co=colors(p).length&&!c;
@@ -155,6 +156,75 @@ window.BurandoShop = (()=>{
     }
     root.append(d);
   }
+  // Only combine exact XT-6 EXPANSE listings, excluding GTX and other XT-6 builds.
+  const expanse=p=>p.brand==='Salomon'&&/^Salomon XT-6 EXPANSE · /i.test(p.title_uz);
+  function variantFacts(p) {
+    const host=$('#variantFacts');
+    if(!host||host.dataset.sku!==p.id)return;
+    const list=colors(p),chosen=list[detailColorIndex]||'',matrix=p.supplier?.matrix;
+    const sizes=(chosen&&Array.isArray(matrix?.[chosen]))?matrix[chosen]:p.sizes||[];
+    const jp=/\bJP\b/i.test(p.desc_uz||'')&&['shoes','oncloud'].includes(p.category);
+    host.replaceChildren();
+    const row=(label,value)=>{
+      if(value)host.append(el('dt','',label),el('dd','',value));
+    };
+    const ref=p.uniqlo?.ref||p.desc_uz?.match(/\bE\d{6}-\d{3}(?:\/\d{2})?|\bL\d{6,8}\b|\b\d{4}[A-Z]\d{3}-\d{3}\b/)?.[0];
+    row(tr('Brend','Бренд'),p.brand||(/^BIRKENSTOCK /i.test(p.title_uz)?'BIRKENSTOCK':''));
+    const audience={men:['Erkaklar','Мужчины'],women:['Ayollar','Женщины'],kids:['Bolalar','Дети'],baby:['Chaqaloqlar','Малыши'],unisex:['Uniseks','Унисекс']};
+    const who=p.uniqlo?.who;
+    if(Object.hasOwn(audience,who))row(tr('Kim uchun','Для кого'),tr(...audience[who]));
+    row(tr('Artikul','Артикул'),ref==='L477242'&&expanse(p)?'L47724200':ref);
+    row(tr('Rang','Цвет'),chosen?color(chosen):list.length<=6?list.map(color).join(' · '):list.length+tr(' xil rang',' • варианты ниже'));
+    if(sizes.length||chosen&&matrix){
+      row(tr('O‘lchamlar','Размеры')+(jp?tr(' · JP (sm)',' · JP (см)'):''),
+        sizes.length?sizes.map(localSize).join(' · '):tr('Bu rangda qolmagan','В этом цвете нет в наличии'));
+      if(!chosen&&list.length>1&&matrix)row(tr('Mavjudlik','Наличие'),tr('Aniq o‘lchamlarni ko‘rish uchun rang tanlang.','Выберите цвет, чтобы увидеть доступные размеры.'));
+    }
+  }
+  function specifications(p,guide,description){
+    const facts=el('dl','product-facts');
+    facts.id='variantFacts';facts.dataset.sku=p.id;
+    if(p.sizes?.length){
+      const skip=button('jump-sizes',tr('O‘lcham tanlash ↓','К выбору размера ↓'),()=>{
+        const block=$('#sizeBlock');
+        block.scrollIntoView({block:'center'});
+        block.querySelector('button:not(:disabled)')?.focus({preventScroll:true});
+      });
+      guide.prepend(skip);
+    }
+    guide.append(facts);variantFacts(p);
+    if(!expanse(p))return;
+    // Salomon XT-6 EXPANSE, LG9334. Weight is article-specific.
+    // https://www.salomon.com/en-gb/product/xt-6-expanse-lg9334/L47724200
+    description.textContent=tr(
+      'XT-6 EXPANSE — shahar uchun moslashtirilgan, qatlamlari tikuv bilan biriktirilgan krossovka. SensiFIT™ va ichki EndoFit™ oyoqni ikki yonidan ushlab turadi. Zich to‘r mayda tosh va qumning ichkariga kirishini kamaytiradi.',
+      'XT-6 EXPANSE — городские кроссовки с многослойным прошитым верхом. Боковые панели SensiFIT™ и внутренний рукав EndoFit™ фиксируют стопу. Плотная сетка помогает защитить её от песка и мелких камней.');
+    const tech=el('dl','product-facts');
+    const add=(uz,ru,a,b)=>tech.append(el('dt','',tr(uz,ru)),el('dd','',tr(a,b)));
+    add('Ustki qism','Верх','Sintetik material va to‘qima mato. Burun qismi himoyalangan.','Синтетика и текстиль. Носок усилен.');
+    add('Astar','Подкладка','Havo o‘tkazuvchi mato','Дышащий текстиль');
+    add('Patak','Стелька','Oyoq shakliga mos OrthoLite®','Анатомическая OrthoLite®');
+    add('Amortizatsiya','Амортизация','EnergyCell va Agile Chassis™ qadamlardagi zarbani yumshatib, barqarorlikni oshiradi.','EnergyCell и Agile Chassis™ смягчают удары и стабилизируют стопу.');
+    add('Taglik','Подошва','Mud Contagrip® rezinasi. Chuqur bo‘rtmalari yumshoq va notekis yerda ilashishni yaxshilaydi.','Резина Mud Contagrip®. Глубокий протектор улучшает сцепление на рыхлом и неровном грунте.');
+    add('Bog‘ich','Шнуровка','Oddiy bog‘ich','Классическая');
+    add('Balandlik farqi','Перепад','Tovon old qismdan 10 mm balandroq','Пятка выше носка на 10 мм');
+    if(/\bL(?:477242|417413)(?:00)?\b/.test(p.desc_uz))
+      add('Vazni','Вес','Bir dona 325 g. O‘lchamga qarab farq qilishi mumkin.','325 г за один кроссовок. Зависит от размера.');
+    guide.append(el('strong','',tr('Material va texnologiyalar','Материалы и технологии')),tech);
+    const other=products.filter(x=>x.id!==p.id&&expanse(x)&&x.active!==false);
+    if(other.length){
+      const rail=el('div','model-colors');
+      for(const x of other){
+        const b=button('',colors(x).map(color).join(' / ')||title(x),()=>openProduct(x.id));
+        if(x.image){
+          const pic=el('img');pic.alt='';pic.loading='lazy';pic.referrerPolicy='no-referrer';pic.src=x.image;
+          pic.onerror=()=>pic.remove();b.prepend(pic);
+        }
+        rail.append(b);
+      }
+      guide.append(el('strong','',tr('Boshqa ranglar','Другие цвета')),rail);
+    }
+  }
   function productGuide(p){
     const description=$('#detailDesc');
     const old=$('#useGuide');if(old)old.replaceWith(description);
@@ -175,8 +245,9 @@ window.BurandoShop = (()=>{
       home:tr('Uyda erkin harakatlanish uchun bel va bo‘ksada yetarlicha joy qoldiring.','Оставьте запас в талии и бёдрах, чтобы дома было удобно двигаться.')
     };
     const hint=shoe?tr('Kechga yaqin ikkala oyoqni ham tik turgan holda o‘lchang. Kattaroq oyoq bo‘yicha brend jadvalidan razmer tanlang.','Вечером измерьте обе стопы стоя. Подбирайте размер по большей стопе по таблице бренда.'):advice[kind];
-    if(desc(p))guide.append(el('strong','',tr('Mahsulot haqida','О товаре')));
+    guide.append(el('strong','',tr('Mahsulot haqida','О товаре')));
     description.before(guide);guide.append(description);
+    specifications(p,guide,description);
     if(/AIRism/i.test(name))guide.append(el('p','',tr('AIRism issiq kunlarda teridan namlikni uzoqlashtirishga yordam beradi.','AIRism помогает отводить влагу от кожи в жару.')));
     else if(/HEATTECH/i.test(name))guide.append(el('p','',tr('HEATTECH tana ajratgan namlikdan foydalanib issiqlik hosil qiladi. Salqin havoda qo‘shimcha qatlam sifatida qulay.','HEATTECH преобразует влагу тела в тепло. Подходит как дополнительный слой в прохладную погоду.')));
     if(!hint && kind==='goods')guide.append(el('p','',tr('Kundalik foydalanish uchun tanlayotganda o‘lchami va materialini tekshiring. Ma’lumot yetishmasa, quyidagi tugma orqali model kodi bilan so‘rashingiz mumkin.','Перед покупкой проверьте размеры и материал. Если данных не хватает, задайте вопрос с кодом модели кнопкой ниже.')));
