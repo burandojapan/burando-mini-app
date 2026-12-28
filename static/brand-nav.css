@@ -158,7 +158,7 @@ body.brand-picked :is(#boutiqueBar,#collections,#shopReviews),#activeFilterSumma
 .source-choice-info span,.source-choice-info b {display:block}
 .source-choice-info button,.source-choice-info a {display:inline-flex;align-items:center;min-height:44px;border:0;background:none;padding:3px 12px 3px 0;font-weight:650;color:#105579;text-decoration:underline}
 @media(max-width:480px){
- body main:has(#products){padding-inline:10px}
+ body main:has(#products){--gutter:10px}
  #products .product-info {padding:10px 9px 2px}
  #products .product-info h3 {font-size:14px;line-height:1.32}
  #products .product-card .add-btn {min-height:44px;margin:0 9px 3px}
@@ -169,3 +169,63 @@ body.brand-picked :is(#boutiqueBar,#collections,#shopReviews),#activeFilterSumma
 #brandChoices .brand-choice[data-category="nb"]>span:last-child {font-size:clamp(9px,2.55vw,12px)}
 .brand-choice[data-category="salomon"] {--mark-size:87%}
 .brand-choice[data-category="gu"] {--mark-size:53%}
+
+/* BURANDO • indigo ink, vermilion sun and porcelain */
+:root {--brand-ink:#101f34;--brand-red:#cd2038;--sun:#ff4051;--brand-paper:#f8f8f6}
+body .topbar,body .topbar.has-social,#bottomNav {background:var(--brand-ink)}
+.topbar .brand .jp-mark,.topbar.has-social .brand .jp-mark {background:var(--sun)}
+#quickSearch {display:grid;place-items:center;color:white;border:0;background:none;padding:0;width:40px;height:44px}
+#quickSearch svg {width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round}
+#bottomNav {grid-template-columns:repeat(5,minmax(0,1fr));padding-inline:2px;border:0;box-shadow:0 -4px 20px #101f3412}
+#bottomNav button {color:#cbd4e0;min-width:0;padding-inline:0;font-size:clamp(9px,2.7vw,12px);font-weight:600;gap:5px;min-height:54px}
+#bottomNav button[aria-current] {color:white}
+#bottomNav button[aria-current] svg {color:#ff6978;stroke-width:2.2}
+#bottomNav button[aria-current]::before {background:var(--sun);height:3px;width:32px}
+#bottomCartCount,#showcase .sc-cta,#checkoutBtn,#confirmOrder,#detailAddBtn:not(:disabled),#products .v7-sale {background:var(--brand-red);color:white}
+#checkoutBtn,#confirmOrder,#detailAddBtn {border-radius:15px;min-height:48px}
+body:not(.catalog-view) :is(#searchPanel,.market-category-nav,#boutiqueBar,#collections),
+body.catalog-view :is(#showcase,#v7Banner,.japan-hero,#discover,#quickSearch),
+body.search-mode .market-category-nav {display:none!important}
+#discover {display:grid;grid-template-columns:repeat(3,1fr);gap:7px;padding:14px 0}
+#discover button,#profileActions button,.delivery-edit button {border:1px solid var(--brand-line);border-radius:14px;background:white;color:var(--brand-ink);font-size:13px;min-height:46px;font-weight:650;padding:5px}
+#discover #hotSale {background:#ffe8eb;color:#af142b;border-color:transparent}
+#discover b {font-size:16px}
+#discover #forYou,.delivery-edit button:first-of-type {background:var(--brand-ink);color:white}
+body:not(.catalog-view) #brandChoices {display:flex;overflow-x:auto;justify-content:flex-start;gap:12px;scrollbar-width:none}
+body:not(.catalog-view) #brandChoices .brand-choice {flex:0 0 65px}
+body:not(.catalog-view) #brandNav {padding-block:0 12px}
+#categoryTitle {margin:18px var(--gutter) 0;font-size:19px;letter-spacing:-.45px}
+.market-category-nav #categories {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding-bottom:16px;overflow:visible}
+#categories .category-btn {display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;border-radius:15px;min-height:76px;white-space:normal;font-size:13px;padding:5px 2px}
+#categories .category-btn svg {width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+#categories .category-btn.active {background:var(--brand-ink);color:white}
+#categories .active svg {color:#ff6978}
+#categories .category-btn:not([data-category]):not(.active) {color:var(--brand-red)}
+#searchPanel #searchForm:focus-within {box-shadow:0 0 0 2px var(--sun)}
+.section-title {scroll-margin-top:75px}
+.catalog-view .section-title {scroll-margin-top:134px}
+#profileActions {display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0}
+#myDetails {grid-column:1/-1}
+.delivery-edit {width:min(92vw,420px);border:0;border-radius:22px;padding:22px;color:var(--brand-ink);margin:auto}
+.delivery-edit::backdrop {background:#101f3499}
+.delivery-edit input,.delivery-edit textarea {width:100%;font-size:16px;padding:12px;border-radius:12px;border:1px solid var(--brand-line);margin:5px 0 15px}
+.delivery-edit button {width:100%;margin-top:10px}
+.delivery-edit p {font-size:13px}
+@media(max-width:520px){.header-actions #v7TopContacts {display:none!important}}
+@media(max-width:370px){
+ .topbar .brand h1 {font-size:16px;letter-spacing:1px}
+ .topbar .brand span {font-size:7px;letter-spacing:2px}
+ #categories .category-btn,#discover button {font-size:11px}
+ .header-actions #langBtn {padding:0 3px}
+}
+@media(min-width:760px){
+ .market-category-nav #categories {grid-template-columns:repeat(auto-fit,minmax(104px,1fr))}
+ body:not(.catalog-view) #brandChoices {justify-content:space-between}
+ #bottomNav {padding-inline:max(0px,calc(50% - 410px))}
+}
+body main {padding-inline:var(--gutter)}
+#discover button[aria-pressed="true"] {box-shadow:inset 0 0 0 2px var(--brand-red)}
+#discover #forYou:not([aria-pressed="true"]) {background:white;color:var(--brand-ink)}
+#discover #forYou[aria-pressed="true"] {box-shadow:none}
+body.catalog-view.brand-picked:not(.search-mode) #boutiqueBar:not([hidden]) {display:flex}
+#bottomNav button:active,#discover button:active,#categories button:active {opacity:.72}

@@ -109,17 +109,14 @@ test('old static entry moves new visitors, keeps guests with private order links
   assert.doesNotMatch(tg,/price|private/);
 });
 
-test('rate preview uses CBU nominal, expires and rejects stale or future dates',async()=>{
+test('BURANDO fixed price preview follows the Tashkent calendar without fetching FX',async()=>{
   const {ratePreview}=await import('../catalog.mjs');
-  const now=Date.parse('2026-12-20T12:00:00Z');
-  const feed=date=>async url=>{
-    assert.equal(url,'https://cbu.uz/uz/arkhiv-kursov-valyut/json/USD/');
-    return Response.json([{Ccy:'USD',Date:date,Rate:'24691.10',Nominal:'2'}]);
-  };
-  assert.equal((await ratePreview(feed('12.12.2026'),now)).status,503);
-  assert.equal((await ratePreview(feed('21.12.2026'),now)).status,503);
-  assert.deepEqual(await (await ratePreview(feed('18.12.2026'),now)).json(),{rate:'12345.55',date:'2026-12-18',source:'CBU'});
-  assert.equal((await ratePreview(feed('18.12.2026'),now+10*86400000)).status,503);
+  const now=Date.parse('2026-12-20T19:00:00Z');
+  for(const [time,date] of [[now-1,'2026-12-20'],[now,'2026-12-21']]){
+    const response=await ratePreview(()=>assert.fail('unexpected FX request'),time);
+    assert.equal(response.status,200);
+    assert.deepEqual(await response.json(),{rate:'12000',date,source:'BURANDO'});
+  }
 });
 
 test('review submission goes once to the customer API, admin endpoints never do',async()=>{

@@ -7,7 +7,7 @@
   let previousFocus, previousOverflow, isolated = [], photos = [], index = 0;
   let scale = 1, x = 0, y = 0, gesture, lastTap = 0, hadPinch = false;
   const pointers = new Map();
-  const labels = {home:['Bosh sahifa','Главная'],cart:['Savat','Корзина'],orders:['Buyurtmalar','Заказы'],info:['Ma’lumot','Инфо']};
+  const labels = {home:['Asosiy','Главная'],catalog:['Katalog','Каталог'],cart:['Savat','Корзина'],orders:['Buyurtmalar','Заказы'],info:['Profil','Профиль']};
   function infoContacts() {
     const container = $('#infoContacts'); container.replaceChildren();
     for (const [key, label] of [
@@ -25,7 +25,15 @@
   function translateUI() {
     nav.setAttribute('aria-label', text('Asosiy menyu','Главное меню'));
     nav.querySelectorAll('button').forEach(b => b.querySelector('span').textContent = text(...labels[b.dataset.page]));
-    $('#infoTitle').textContent = text('Buyurtma va yordam','Заказ и помощь');
+    $('#infoTitle').textContent = text('Profil va yordam','Профиль и помощь');
+    $('#quickSearch').ariaLabel=text('Qidirish','Поиск');
+    $('#categoryTitle').textContent=text('Kategoriyalar','Категории');
+    $('#hotSale span').textContent=text('Chegirmalar','Скидки');
+    $('#fresh').textContent=text('Yangi kelganlar','Новинки');
+    $('#forYou').textContent=text('Siz uchun','Для вас');
+    $('#myFavorites').textContent=text('Sevimlilar','Избранное');
+    $('#myLanguage').textContent=text('Til · UZ / RU','Язык · RU / UZ');
+    $('#myDetails').textContent=text('Ism, telefon va yetkazish manzili','Имя, телефон и адрес доставки');
     $('#infoDescription').textContent = text('Yaponiyadan original mahsulotlar.','Оригинальные товары из Японии.');
     $('#infoContactTitle').textContent=text('Savolingiz bormi?','Есть вопросы?');
     $('#infoHowTitle').textContent=text('Qanday buyurtma beriladi?','Как оформить заказ?');
@@ -56,7 +64,7 @@
     $('#viewerHint').textContent = text('Surib almashtiring. Ikki barmoq bilan kattalashtiring. Ikki marta bosing: 3× / asl holat.','Листайте свайпом. Масштабируйте двумя пальцами. Двойное касание: 3× / исходный размер.');
   }
   function syncNav() {
-    const active = $('#cartDrawer').classList.contains('open') ? 'cart' : $('#ordersModal').classList.contains('open') ? 'orders' : $('#infoModal').classList.contains('open') ? 'info' : 'home';
+    const active = $('#cartDrawer').classList.contains('open') ? 'cart' : $('#ordersModal').classList.contains('open') ? 'orders' : $('#infoModal').classList.contains('open') ? 'info' : document.body.classList.contains('catalog-view') ? 'catalog' : 'home';
     nav.querySelectorAll('button').forEach(b => {
       if (b.dataset.page === active) b.setAttribute('aria-current','page');
       else b.removeAttribute('aria-current');
@@ -65,12 +73,73 @@
     $('#bottomCartCount').textContent = count;
     $('#bottomCartCount').hidden = !Number(count);
   }
+  const categoryNav=$('.market-category-nav');
+  $('#brandNav').before(categoryNav);
+  function browse(catalog) {
+    document.body.classList.toggle('catalog-view',catalog);
+    if (!catalog) {
+      for(const id of ['brandFilter','minPrice','maxPrice','sizeFilter','uqWho','uqWhat']) $('#'+id).value='';
+      $('#favoritesFilter').classList.remove('selected');
+      $('#sortProducts').value='personal';
+      setCat('All');
+    }
+    syncNav();
+    window.scrollTo({top:0,behavior:'instant'});
+  }
+  function results() {
+    requestAnimationFrame(()=>$('.section-title').scrollIntoView({block:'start'}));
+  }
+  $('#quickSearch').onclick=()=>{browse(true);$('#search').focus({preventScroll:true});};
+  $('#favoritesFilter').addEventListener('click',()=>{browse(true);results();});
+  $('#myFavorites').onclick=()=>{
+    closeInfo();
+    nav.querySelector('[data-page="home"]').click();
+    $('#favoritesFilter').click();
+  };
+  $('#myLanguage').onclick=()=>$('#langBtn').click();
+  $('#myDetails').onclick=()=>{
+    closeInfo();
+    const dialog=document.createElement('dialog');
+    dialog.className='delivery-edit';
+    const form=document.createElement('form');
+    form.method='dialog';
+    for(const id of ['customerName','customerPhone','customerAddress']) {
+      const field=$('#'+id),label=document.createElement('label');
+      const input=field.cloneNode(false);
+      input.removeAttribute('id');input.required=false;input.name=id;input.value=field.value;
+      label.textContent=$({customerName:'#nameLabel',customerPhone:'#phoneLabel',customerAddress:'#addressLabel'}[id]).textContent;label.append(input);form.append(label);
+    }
+    const note=document.createElement('p');
+    note.textContent=text('Bu ma’lumotlar joriy buyurtma uchun ishlatiladi.','Данные используются для текущего заказа.');
+    const apply=document.createElement('button'),cancel=document.createElement('button');
+    apply.textContent=text('Qo‘llash','Применить');cancel.textContent=text('Bekor','Отмена');
+    cancel.type='button';cancel.onclick=()=>dialog.close();
+    form.onsubmit=()=>{
+      for(const input of form.querySelectorAll('[name]')) {
+        const original=$('#'+input.name);
+        original.value=input.value;original.dispatchEvent(new Event('input',{bubbles:true}));
+      }
+    };
+    form.append(note,apply,cancel);dialog.append(form);document.body.append(dialog);
+    dialog.onclose=()=>dialog.remove();dialog.showModal();
+  };
+  for(const id of ['hotSale','fresh','forYou']) {
+    $('#'+id).onclick=()=>{
+      nav.querySelector('[data-page="home"]').click();
+      $('#sortProducts').value=id==='forYou'?'personal':'new';
+      setCat(id==='hotSale'?'sale':'All');
+      results();
+    };
+  }
+  document.addEventListener('click',e=>{
+    if(e.target.closest('.category-btn,.brand-choice,#clearBrand')) results();
+  },true);
   nav.onclick = event => {
     const button = event.target.closest('button[data-page]');
     if (!button) return;
     if (button.dataset.page === 'cart') openCart();
     if (button.dataset.page === 'orders') openOrders();
-    if (button.dataset.page === 'home') window.scrollTo({top:0, behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+    if (['home','catalog'].includes(button.dataset.page)) browse(button.dataset.page==='catalog');
     if (button.dataset.page === 'info') {
       infoContacts();
       $('#infoModal').classList.add('open'); document.body.style.overflow='hidden'; $('#closeInfo').focus();
@@ -200,4 +269,41 @@
     }
   });
   translateUI();syncNav();
+})();
+
+// Categories are rebuilt on language, availability and filter changes.
+(() => {
+  const paths={
+    All:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+    shoes:'M2 9l4-3 5 5 9 3q2 1 2 5H2zM2 16h19M10 10l-2 2m5-1-2 2',
+    clothes:'M8 3Q12 10 16 3l6 4-3 5-3-2v11H8V10l-3 2-3-5z',
+    kids:'M5 9a3 3 0 1 1 4-4q3-1 6 0a3 3 0 1 1 4 4a9 8 0 1 1-14 0M9 12h.1M15 12h.1M11 15h2l-1 1z',
+    accessories:'M4 8h16l1 13H3zM8 10V7a4 4 0 0 1 8 0v3',
+    watches:'M5 12a7 7 0 1 0 14 0 7 7 0 1 0-14 0M8 6l1-4h6l1 4M8 18l1 4h6l1-4M12 8v4l3 2',
+    beauty:'M7 9h10v12H7zM9 9V5l6-3v7M7 13h10',
+    sale:'M5 19 19 5M4 7a3 3 0 1 0 6 0 3 3 0 1 0-6 0M14 17a3 3 0 1 0 6 0 3 3 0 1 0-6 0'
+  };
+  const grid=document.getElementById('categories');
+  function decorate(){
+    for(const b of grid.children) {
+      const path=paths[b.dataset.category||'sale'];
+      if(path&&!b.querySelector('svg')) b.insertAdjacentHTML('afterbegin','<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+path+'"/></svg>');
+    }
+    document.getElementById('hotSale').hidden=!grid.querySelector('button:not([data-category])');
+  }
+  new MutationObserver(decorate).observe(grid,{childList:true});
+  decorate();
+})();
+
+(() => {
+  function markCollection(){
+    const sort=document.getElementById('sortProducts').value;
+    const selected=activeCategory==='sale'?'hotSale':
+      activeCategory!=='All'||document.getElementById('brandFilter').value?'':
+      sort==='new'?'fresh':sort==='personal'?'forYou':'';
+    for(const button of document.querySelectorAll('#discover button'))
+      button.setAttribute('aria-pressed',String(button.id===selected));
+  }
+  new MutationObserver(markCollection).observe(document.getElementById('products'),{childList:true});
+  markCollection();
 })();

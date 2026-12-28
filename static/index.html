@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta name="theme-color" content="#132232">
+  <meta name="theme-color" content="#101f34">
   <title>BURANDO — Japan Store</title>
   <link rel="stylesheet" href="/static/style.css?v=7.18">
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="/static/telegram-link.css?v=7.18">
 <link rel="stylesheet" href="/static/shop.css?v=26.4">
 <link rel="stylesheet" href="/static/boutique.css?v=26.4">
-  <link rel="stylesheet" href="/static/brand-nav.css?v=19">
+  <link rel="stylesheet" href="/static/brand-nav.css?v=30">
   <link rel="stylesheet" href="/static/showcase.css?v=27.1">
   <link rel="stylesheet" href="/static/image-search.css?v=28.1">
   <link rel="stylesheet" href="/static/payment.css?v=17">
@@ -31,6 +31,7 @@
     <button id="ordersBtn">📦 <span id="ordersBtnText">Buyurtmalarim</span></button>
     <button id="langBtn">UZ / RU</button>
     <nav id="v7TopContacts" class="v7-contacts header-social" aria-label="Aloqa / Контакты"></nav>
+    <button type="button" id="quickSearch" aria-label="Qidirish"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg></button>
     <button id="favoritesFilter" type="button" aria-pressed="false" aria-label="Sevimlilar">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5 4 13A5.6 5.6 0 0 1 12 5.2 5.6 5.6 0 0 1 20 13Z"/></svg>
       <span id="favoriteCount" hidden></span>
@@ -86,6 +87,11 @@
 
 <main>
 
+  <nav id="discover">
+    <button id="hotSale"><b>%</b> <span></span></button>
+    <button id="fresh"></button>
+    <button id="forYou"></button>
+  </nav>
   <section id="brandNav" aria-labelledby="brandHeading" hidden>
     <div class="brand-nav-heading">
       <h2 id="brandHeading">Brendlar</h2>
@@ -134,7 +140,7 @@
       </button>
     </div>
   </section>
-  <nav class="market-category-nav" aria-label="Kategoriyalar / Категории"><div id="categories" class="categories"></div></nav>
+  <nav class="market-category-nav" aria-label="Kategoriyalar / Категории"><h2 id="categoryTitle"></h2><div id="categories" class="categories"></div></nav>
   <nav id="boutiqueBar" hidden></nav>
   <section id="collections" class="collections" hidden></section>
   <section id="savedBasket" class="saved-basket" hidden></section>
@@ -371,14 +377,19 @@
 
 <nav id="bottomNav" class="bottom-nav" aria-label="Asosiy menyu">
   <button type="button" data-page="home" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-8 9 8v11h-7v-7h-4v7H3z"/></svg><span>Bosh sahifa</span></button>
+  <button type="button" data-page="catalog"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><span>Katalog</span></button>
   <button type="button" data-page="cart"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1 13H6zM9 8V6a3 3 0 0 1 6 0v2"/></svg><span>Savat</span><b id="bottomCartCount" hidden>0</b></button>
   <button type="button" data-page="orders"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 9 5v10l-9 5-9-5V7zm-9 5 9 5 9-5M12 12v10"/></svg><span>Buyurtmalar</span></button>
-  <button type="button" data-page="info"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 10v7m0-11v1"/></svg><span>Ma’lumot</span></button>
+  <button type="button" data-page="info"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 6 0 0 1 16 0v2"/></svg><span>Ma’lumot</span></button>
 </nav>
 <div id="infoModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="infoTitle">
   <div class="modal-card store-info">
     <button id="closeInfo" class="modal-close" aria-label="Yopish / Закрыть">✕</button>
     <small>BURANDO JAPAN</small><h2 id="infoTitle">Ma’lumot</h2>
+    <div id="profileActions">
+      <button id="myFavorites"></button><button id="myLanguage"></button>
+      <button id="myDetails"></button>
+    </div>
     <p id="infoDescription">Yaponiyadan original mahsulotlar.</p>
     <h3 id="infoHowTitle"></h3><ol id="infoHowSteps" class="info-order-steps"></ol>
     <p id="infoPaymentNote" class="info-important"></p>
@@ -401,7 +412,7 @@
 <script src="/static/model-names.js?v=8.1"></script>
 <script src="/static/app.js?v=27.1"></script>
 <script src="/static/v7.js?v=fx29"></script>
-<script src="/static/storefront-ui.js?v=26.4"></script>
+<script src="/static/storefront-ui.js?v=30"></script>
 <script src="/static/catalog-tools.js?v=12"></script>
 <script src="/static/visual-match.js?v=28.1"></script>
 <script src="/static/image-search.js?v=28.1"></script>
