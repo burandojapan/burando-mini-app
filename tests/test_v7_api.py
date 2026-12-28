@@ -108,7 +108,7 @@ def checkout():
         address="Demo address",
         items=[dict(id="BD-000001", qty=1, price=185, size="42", color="White")],
         total=185,
-        quote_token=sign_quote('admin-test-key',dict(cart_hash=cart_hash([dict(product_code='BD-000001',size='42',color='White',qty=1,unit_price=185.0)]),total_usd='185.00',total_uzs='2220000',deposit_uzs='1110000',balance_uzs='1110000',exchange_rate='12000',exchange_date='2026-10-22',exchange_source='CBU',expires_at=int(time.time())+900)),
+        quote_token=sign_quote('admin-test-key',dict(cart_hash=cart_hash([dict(product_code='BD-000001',size='42',color='White',qty=1,unit_price=185.0)]),total_usd='185.00',total_uzs='2220000',deposit_uzs='1110000',balance_uzs='1110000',exchange_rate='12000',exchange_date='2026-10-22',exchange_source='BURANDO',expires_at=int(time.time())+900)),
         lookup_token=TOKEN,
         idempotency_key="b43b27db-10c8-49ba-a279-413751055e71",
     )

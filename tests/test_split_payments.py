@@ -19,7 +19,7 @@ async def test_signed_quote_rounding_expiry_and_cart_binding():
         q=await make_quote('synthetic-secret',ITEMS,Decimal('49.01'))
     assert q['total_uzs']=='588121'
     assert q['deposit_uzs']=='294061' and q['balance_uzs']=='294060'
-    assert read_quote('synthetic-secret',q['quote_token'],ITEMS,Decimal('49.01'))['exchange_source']=='CBU'
+    assert read_quote('synthetic-secret',q['quote_token'],ITEMS,Decimal('49.01'))['exchange_source']=='BURANDO'
     for secret,token,items,total in [('wrong',q['quote_token'],ITEMS,Decimal('49.01')),('synthetic-secret',q['quote_token']+'x',ITEMS,Decimal('49.01')),('synthetic-secret',q['quote_token'],[{**ITEMS[0],'qty':2}],Decimal('49.01'))]:
         with pytest.raises(HTTPException):read_quote(secret,token,items,total)
     with patch('split_payments.time.time',return_value=time.time()+901):
@@ -27,17 +27,11 @@ async def test_signed_quote_rounding_expiry_and_cart_binding():
 
 
 @pytest.mark.anyio
-async def test_rate_staleness_and_upstream_failure_fail_closed():
-    date=(datetime.now(timezone.utc)-timedelta(days=8)).strftime('%d.%m.%Y')
-    async def request(self,method,url,**kw):
-        return httpx.Response(200,json=[{'Ccy':'USD','Rate':'12000','Nominal':'1','Date':date}],request=httpx.Request(method,url))
-    with patch.object(httpx.AsyncClient,'request',request):
-        with pytest.raises(HTTPException) as e:await fetch_rate()
-        assert e.value.status_code==503
-    async def broken(self,*args,**kwargs):raise httpx.ConnectError('unavailable')
-    with patch.object(httpx.AsyncClient,'request',broken):
-        with pytest.raises(HTTPException) as e:await fetch_rate()
-        assert e.value.status_code==503
+async def test_store_rate_works_offline():
+    with patch.object(httpx.AsyncClient, 'request', side_effect=AssertionError):
+        rate, date = await fetch_rate()
+        assert rate == '12000'
+        assert date == (datetime.now(timezone.utc)+timedelta(hours=5)).date().isoformat()
 
 
 def test_quote_endpoint_and_missing_quote_rejection(client):

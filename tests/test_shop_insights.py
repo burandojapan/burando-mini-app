@@ -100,5 +100,5 @@ class TestShop(TestCase):
         with patch("shop_insights.fetch_rate", mock):
             for _ in range(2):
                 self.assertEqual(self.client.get("/api/rate").json(),
-                                 {"rate":"12345.55","date":"2026-12-18","source":"CBU"})
+                                 {"rate":"12345.55","date":"2026-12-18","source":"BURANDO"})
         mock.assert_awaited_once()

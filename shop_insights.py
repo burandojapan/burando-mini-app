@@ -38,7 +38,7 @@ def install(app, ns, db, authorized, throttle):
     async def public_rate():
         if time.monotonic() >= rate_cache.get('until', 0):
             rate, date = await fetch_rate()
-            rate_cache.update(data={'rate': rate, 'date': date, 'source': 'CBU'}, until=time.monotonic()+900)
+            rate_cache.update(data={'rate': rate, 'date': date, 'source': 'BURANDO'}, until=time.monotonic()+900)
         return rate_cache['data']
 
     @app.post('/api/shop/event')

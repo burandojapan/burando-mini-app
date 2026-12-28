@@ -217,7 +217,7 @@ const V7 = {
           <div class="pay-breakdown">
           ${(o.items||[]).map(x=>`<div><span>${esc(x.title || x.product_code)} × ${esc(x.qty)}<small>${esc([x.size,x.color].filter(Boolean).join(' · '))}</small></span>${x.line_total!=null?`<b>${esc(money(x.line_total))}</b>`:''}</div>`).join('')}
           ${o.total_uzs!=null?`<div><span>${t('Jami so‘mda','Всего в сумах')}</span><strong class="payment-uzs">${amount(o.total_uzs)}</strong></div>`:''}
-          ${splitPlan?`<div><span>${t('Oldindan 50%','Предоплата 50%')}</span><b>${o.deposit_paid_at?'✓ ':''}${amount(o.deposit_uzs)}</b></div><div><span>${t('Qolgan 50%','Остаток 50%')}</span><b>${o.balance_paid_at?'✓ ':''}${amount(o.balance_uzs)}</b></div><small>1 USD = ${amount(o.exchange_rate)} · CBU · ${esc(o.exchange_date)}<br>${t('Kurs buyurtma uchun saqlangan.','Курс зафиксирован при заказе.')}</small>`:''}
+          ${splitPlan?`<div><span>${t('Oldindan 50%','Предоплата 50%')}</span><b>${o.deposit_paid_at?'✓ ':''}${amount(o.deposit_uzs)}</b></div><div><span>${t('Qolgan 50%','Остаток 50%')}</span><b>${o.balance_paid_at?'✓ ':''}${amount(o.balance_uzs)}</b></div><small>1 USD = ${amount(o.exchange_rate)} · ${esc(o.exchange_source || "CBU")} · ${esc(o.exchange_date)}<br>${t('Kurs buyurtma uchun saqlangan.','Курс зафиксирован при заказе.')}</small>`:''}
           </div>
         </details>
         <details class="payment-bank" ${due?'open':''} ${due || (rejected && !closed)?'':'hidden'}><summary>${t('To‘lov rekvizitlari','Реквизиты для оплаты')}</summary><pre class="v7-details"></pre><button id="copyPayment" type="button" ${saved?'':'hidden'}>${t('Rekvizitlarni nusxalash','Скопировать реквизиты')}</button></details>

@@ -68,7 +68,7 @@
         <h3>${t('Hozir to‘laysiz','К оплате сейчас')} · ${full?'100%':'50%'}</h3>
         <strong class="plan-now">${esc(moneyUzs(full?result.total_uzs:result.deposit_uzs))}</strong>
         <p>${full?t('Mahsulot uchun qoldiq qolmaydi.','Остатка за товар не будет.'):t('O‘zbekistonga kelganda','По прибытии в Узбекистан')+' · '+esc(moneyUzs(result.balance_uzs))}</p>
-        <small>1 USD = ${esc(moneyUzs(result.exchange_rate))} · CBU · ${esc(result.exchange_date)}</small>
+        <small>1 USD = ${esc(moneyUzs(result.exchange_rate))} · ${esc(result.exchange_source)} · ${esc(result.exchange_date)}</small>
         <p>${t('Kurs buyurtma uchun saqlanadi. Hisob 15 daqiqa amal qiladi. O‘zbekistongacha yetkazish narxga kiradi. Mahalliy yetkazish alohida.','Курс фиксируется в заказе. Расчёт действует 15 минут. Доставка до Узбекистана включена, по стране оплачивается отдельно.')}</p>
         <label class="split-consent"><input id="splitConsent" type="checkbox" required> <span>${full?t('100% to‘lashga roziman.','Согласен на оплату 100%.'):t('50% hozir, qolganini O‘zbekistonga kelganda to‘layman.','Оплачу 50% сейчас, остальное по прибытии в Узбекистан.')} ${t('O‘lchamni tekshirdim. Buyurtma asosida keltirilgan mahsulot o‘lchami mos kelmasa, almashtirilmasligini tushundim.','Размер проверен. Понимаю, что обмен товара под заказ из-за неподходящего размера не предусмотрен.')}</span></label>
         <button id="refreshSplitQuote" type="button">${t('Hisobni yangilash','Обновить расчёт')}</button>`;

@@ -94,7 +94,7 @@ window.BurandoShop = (()=>{
     const plan=el('div','shop-plan');
     if(rate){
       root.append(el('b','detail-estimate',(detailQty>1?detailQty+' × '+money(p.price,p)+' · ':'')+'≈ '+moneyUzs(sum)));
-      plan.append(el('small','',`CBU · ${rate.date} · `+tr('Aniq summa buyurtmada','Точная сумма при оформлении')));
+      plan.append(el('small','',`BURANDO · ${rate.date} · `+tr('Aniq summa buyurtmada','Точная сумма при оформлении')));
     }else plan.append(el('small','',tr('So‘mdagi aniq summa buyurtmada hisoblanadi.','Точная сумма в сумах будет рассчитана при оформлении.')));
     root.append(plan,el('p','shop-shipping',shipping()));
   }
@@ -315,7 +315,7 @@ window.BurandoShop = (()=>{
         const res=await fetch('/api/rate',{signal:AbortSignal.timeout(95000)});if(!res.ok)throw Error();
         const fx=await res.json();
         const age=Date.now()+5*3600000-Date.parse(fx.date+'T00:00:00Z');
-        if(fx.source!=='CBU'||!/^\d+(\.\d{1,8})?$/.test(fx.rate)||Number(fx.rate)<1000||Number(fx.rate)>100000||!(age>=0&&age<8*86400000))throw Error();
+        if(fx.source!=='BURANDO'||!/^\d+(\.\d{1,8})?$/.test(fx.rate)||Number(fx.rate)<1000||Number(fx.rate)>100000||!(age>=0&&age<8*86400000))throw Error();
         rate=fx;updatePrices();renderCart();
       }catch { /* The signed server quote remains mandatory. */ }
     };
