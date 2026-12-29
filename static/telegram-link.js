@@ -77,13 +77,14 @@
   }
   // Keep the in-progress form in this browser tab for the app switch (30 minutes).
   const draftKey = 'burando_checkout_draft';
-  const fields = ['customerName','customerPhone','customerBackupPhone','customerAddress','customerComment'];
+  const fields = ['customerName','customerPhone','customerBackupPhone','socialNetwork','customerSocial','customerAddress','customerComment'];
   if (!tg?.initData) {
     try {
       const draft = JSON.parse(sessionStorage.getItem(draftKey) || 'null');
       if (draft?.until > Date.now()) for (const id of fields) {
         const input=document.getElementById(id);
-        if (!input.value) input.value=String(draft.values[id] || '');
+        if (id==='socialNetwork') input.value=draft.values[id]==='Instagram'?'Instagram':'Telegram';
+        else if (!input.value) input.value=String(draft.values[id] || '');
       }
       else sessionStorage.removeItem(draftKey);
     } catch (_) {}

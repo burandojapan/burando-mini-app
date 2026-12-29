@@ -214,6 +214,7 @@ function bind() {
     $("#detailQty").textContent = detailQty;
   };
   $("#detailAddBtn").onclick = addDetailToCart;
+  $("#customerSocial").oninput = $("#socialNetwork").onchange = validateSocial;
   $("#checkoutForm").onsubmit = submitOrder;
 }
 
@@ -250,6 +251,10 @@ function translate() {
   $("#ordersBtnText").textContent = t.myOrders;
   $("#ordersTitle").textContent = t.myOrders;
   $("#ordersInfo").textContent = t.myOrdersInfo;
+  $("#socialLabel").textContent = lang==="uz" ? "Aloqa uchun profil (ixtiyoriy)" : "Профиль для связи (необязательно)";
+  $("#socialNetwork").setAttribute("aria-label",lang==="uz"?"Ijtimoiy tarmoq":"Социальная сеть");
+  $("#socialHint").textContent = lang==="uz" ? "Siz bilan bog‘lanishimiz uchun @username yoki profil havolasini kiriting." : "Укажите @username или ссылку на профиль, чтобы мы могли связаться с вами.";
+  validateSocial();
   $("#backupPhoneLabel").textContent = t.backupPhone;
   $("#customerName").placeholder = t.name;
   $("#customerPhone").placeholder = "+998";
@@ -870,9 +875,34 @@ function closeCheckout() {
   document.body.style.overflow = "";
 }
 
+function validateSocial() {
+  const field = $("#customerSocial"), network = $("#socialNetwork");
+  const raw = field.value.trim();
+  field.setCustomValidity("");
+  if (!raw) return "";
+  const link = raw.match(/^(?:https?:\/\/)?(?:www\.)?(instagram\.com|t\.me|telegram\.me)\/@?([\w.]+)\/?(?:[?#]\S*)?$/i);
+  if (link) network.value = link[1].toLowerCase()==="instagram.com" ? "Instagram" : "Telegram";
+  const handle = link ? link[2] : raw.replace(/^@/,"");
+  const ig = network.value==="Instagram";
+  if (!(ig ? /^(?!\.)(?!.*\.\.)(?!.*\.$)[\w.]{1,30}$/ : /^[a-zA-Z][\w]{0,31}$/).test(handle)
+      || (ig ? /^(p|reel|reels|stories|explore|accounts|direct)$/i : /^(joinchat|share|addstickers|proxy|s)$/i).test(handle)) {
+    field.setCustomValidity(lang==="uz" ? "Tanlangan tarmoq uchun @username yoki profil havolasini tekshiring." : "Проверьте @username или ссылку на профиль выбранной сети.");
+    return "";
+  }
+  return network.value + ": https://" + (ig ? "www.instagram.com/" : "t.me/") + handle;
+}
+
 async function submitOrder(e) {
   e.preventDefault();
   const t = T[lang];
+  const contact = validateSocial();
+  if (!$("#customerSocial").reportValidity()) return;
+  const comment = [contact, $("#customerComment").value.trim()].filter(Boolean).join("\n");
+  if (comment.length > 500) {
+    showToast(lang==="uz" ? "Izohni qisqartiring. Profil bilan birga 500 belgigacha." : "Сократите комментарий до 500 символов вместе с профилем.");
+    $("#customerComment").focus();
+    return;
+  }
   const btn = $("#confirmOrder");
   btn.disabled = true;
   btn.textContent = t.sending;
@@ -893,7 +923,7 @@ async function submitOrder(e) {
     phone: $("#customerPhone").value.trim(),
     backup_phone: $("#customerBackupPhone").value.trim(),
     address: $("#customerAddress").value.trim(),
-    comment: $("#customerComment").value.trim(),
+    comment,
     items,
     total,
     total_uzs:null,

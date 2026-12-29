@@ -804,6 +804,7 @@
           o.customer_name,
           o.phone,
           o.backup_phone,
+          o.comment,
           o.telegram_username,
         ]
           .join(" ")
@@ -938,10 +939,23 @@
       });
       const info = document.createElement("dl");
       info.className = "order-info";
+      const contact = (o.comment || "").match(/^(Telegram: https:\/\/t\.me\/\w{1,32}|Instagram: https:\/\/www\.instagram\.com\/[\w.]{1,30})(?:\n|$)/);
+      if (contact) {
+        const [platform, url] = contact[1].split(": ");
+        const profile = document.createElement("a");
+        profile.href = url;
+        profile.target = "_blank";
+        profile.rel = "noopener noreferrer";
+        profile.textContent = platform + " · @" + url.split("/").pop();
+        const term = document.createElement("dt"), value = document.createElement("dd");
+        term.textContent = "Mijoz kiritgan profil";
+        value.append(profile);
+        info.append(term, value);
+      }
       for (const [label, value] of [
         ["Manzil", o.address],
         ["Zaxira telefon", o.backup_phone],
-        ["Izoh", o.comment],
+        ["Izoh", contact ? o.comment.slice(contact[0].length) : o.comment],
       ]) {
         if (value) {
           const dt = document.createElement("dt"),

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#101f34">
   <title>BURANDO — Japan Store</title>
-  <link rel="stylesheet" href="/static/style.css?v=7.18">
+  <link rel="stylesheet" href="/static/style.css?v=32">
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <link rel="stylesheet" href="/static/v7.css?v=26.4">
   <link rel="stylesheet" href="/static/marketplace.css?v=26.4">
@@ -266,6 +266,12 @@
       <label id="backupPhoneLabel">Qo‘shimcha telefon (ixtiyoriy)</label>
       <input id="customerBackupPhone" placeholder="+998" inputmode="tel" autocomplete="tel">
 
+      <label for="customerSocial" id="socialLabel">Aloqa uchun profil (ixtiyoriy)</label>
+      <div class="contact-row">
+        <select id="socialNetwork" aria-label="Ijtimoiy tarmoq"><option>Telegram</option><option>Instagram</option></select>
+        <input id="customerSocial" maxlength="512" placeholder="@username" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="socialHint">
+      </div>
+      <small id="socialHint"></small>
       <label id="addressLabel">Yetkazib berish manzili</label>
       <textarea id="customerAddress" required placeholder="Shahar, tuman, manzil"></textarea>
 
@@ -410,14 +416,14 @@
   <p id="viewerHint"></p>
 </div>
 <script src="/static/model-names.js?v=8.1"></script>
-<script src="/static/app.js?v=27.1"></script>
+<script src="/static/app.js?v=32"></script>
 <script src="/static/v7.js?v=fx29"></script>
 <script src="/static/storefront-ui.js?v=30"></script>
 <script src="/static/catalog-tools.js?v=12"></script>
 <script src="/static/visual-match.js?v=28.1"></script>
 <script src="/static/image-search.js?v=28.1"></script>
 <script src="/static/marketplace.js?v=26.4"></script>
-<script src="/static/telegram-link.js?v=7.18"></script>
+<script src="/static/telegram-link.js?v=32"></script>
 <script src="/static/split-payments.js?v=fx29"></script>
 <script src="/static/shop.js?v=31"></script>
 <script src="/static/japan.js?v=9"></script>
