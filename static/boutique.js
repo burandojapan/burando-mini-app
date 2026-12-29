@@ -246,46 +246,128 @@
     brand.onchange=()=>{place.replaceChildren();fitTool(place,null,brand.value);};brand.onchange();
   }
   function fit(root,p){
-    const shoe=['oncloud','shoes'].includes(p.category);
-    const brand=p.brand||p.title_uz;
-    const supported=shoe?S.series(brand,'M'):['clothes','clothing','uniqlo'].includes(p.category)&&/uniqlo/i.test(brand);
-    if(!p.sizes?.length)return;
-    const d=el('details',null,'b-fitting');
-    d.append(el('summary',T('Menga qaysi razmer mos?','Какой размер мне подойдёт?')));
-    root.prepend(d);
-    if(supported&&(shoe||p.sizes.some(v=>/^(XS|S|M|L|XL|[2-4]XL)$/i.test(v)))){
-      fitTool(d,p,brand);return;
-    }
-    const pane=el('div',null,'b-fit'),out=el('div',null,'b-result');
-    out.setAttribute('aria-live','polite');d.append(pane);
-    if(p.sizes.every(v=>/^(one size|free|f|os|osfa|универсальный)$/i.test(v))){
-      pane.append(el('p',T('Yagona o‘lcham. Buyurtmadan oldin model o‘lchamlarini aniqlashtiring.','Единый размер. Уточните мерки модели до заказа.')));return;
-    }
-    const child=p.category==='kids'&&p.sizes.every(v=>/^\d{2,3}(?:\(|$)/.test(v)&&parseInt(v)>=50);
-    const jp=shoe&&p.sizes.every(v=>+v>=15&&+v<=33);
-    const range=p.sizes.every(v=>/^\d{1,2}-\d{1,2}(?:cm)?$/.test(v))&&/sock|paypoq|носк/i.test(p.title_uz);
-    const field=el('label',child?T('Bolaning bo‘yi, sm','Рост ребёнка, см'):jp?T('Poyabzalingiz yorlig‘idagi JP, sm','JP на этикетке вашей обуви, см'):range?T('Oyoq uzunligi, sm','Длина стопы, см'):T('Shu brendda kiyadigan razmeringiz','Ваш размер у этой марки'));
-    const input=el('input');input.maxLength=24;input.placeholder=child?'120':jp||range?'25.5':p.sizes[0];
-    if(child||jp||range)input.inputMode='decimal';
-    field.append(input);
-    const fields=el('div',null,'b-fields');fields.append(field);
-    const check=()=>{
-      const raw=input.value.trim().toUpperCase().replace(',','.'),n=Number(raw);
-      out.replaceChildren();
-      const matched=p.sizes.filter(v=>{
-        if(!raw)return false;
-        if(jp)return n===+v;
-        if(child)return n>=parseInt(v)-5&&n<=parseInt(v)+5;
-        if(range){const [a,b]=v.split('-').map(parseFloat);return a<=n&&n<=b;}
-        return v.toUpperCase()===raw;
-      });
-      if(!matched.length)out.append(el('p',T('Mos belgi topilmadi. O‘lchamni admin bilan tekshiring.','Совпадений нет. Уточните размер у администратора.')));
-      for(const v of matched)offerSize(p,v,out);
+    const unit=sizeSystem(p),brand=p.brand||p.title_uz,system=S.series(brand,'M');
+    const birk=/birkenstock/i.test(brand),sal=/salomon/i.test(brand);
+    const chartLabel=/^(on|tiger)/.test(system);
+    const uniq=/uniqlo/i.test(brand)&&p.category==='clothing'&&p.sizes.every(v=>/^(XS|S|M|L|XL|XXL|[2-4]XL)$/i.test(v));
+    const child=p.category==='kids'&&p.sizes.every(v=>parseInt(v)>=50&&parseInt(v)<=175);
+    const sock=/sock|paypoq|носк/i.test(p.title_uz)&&p.sizes.every(v=>/^\d{2}-\d{2}/.test(v));
+    const bottom=/pants|jeans|trouser|shorts|skirt|leggings|chino|jogger/i.test(p.title_uz)||p.uniqlo?.kind==='pants';
+    const male=p.uniqlo?.who==='men'?'M':p.uniqlo?.who==='women'?'W':S.gender(p);
+    const pane=el('section',null,'b-fit fit-box'),out=el('div',null,'b-result');
+    out.setAttribute('aria-live','polite');
+    const title=el('strong',T('Qaysi o‘lcham menga mos?','Какой размер мне подойдёт?'));
+    pane.append(title);
+    if(unit)title.append(el('span',T('AI yordamchi','AI-помощник'),'fit-chip'));
+    const sizes=p.sizes.map(String);
+    const gender=pick([['M',T('Erkaklar','Мужчины')],['W',T('Ayollar','Женщины')]],T('Model turi','Тип модели'));
+    if(male)gender.value=male;
+    const measure=bottom?T('Bel aylanasi','Обхват талии'):T('Ko‘krak aylanasi','Обхват груди');
+    const hint=unit&&!(chartLabel||birk||sal||system==='adidas'||system==='nike')?T('Shu brenddagi qulay poyabzalingiz yorlig‘idan '+unit+' o‘lchamini kiriting.','Введите размер '+unit+' с бирки удобной пары этой марки.'):unit?T('EU — Yevropa, JP — Yaponiya o‘lchami. Shu brenddagi qulay poyabzalingiz yorlig‘ini tekshiring.','EU — европейский размер, JP — японский. Проверьте бирку удобной пары этой марки.'):
+      child?T('Bolaning bo‘yini oyoq kiyimsiz o‘lchang.','Измерьте рост ребёнка без обуви.'):
+      sock?T('Tovondan eng uzun barmoqqacha o‘lchang.','Измерьте стопу от пятки до самого длинного пальца.'):
+      uniq?bottom?T('Belni eng ingichka joyidan, tasmani tortmasdan o‘lchang.','Измерьте талию в самом узком месте, не затягивая ленту.'):T('Tasmani ko‘krakning eng keng joyidan gorizontal o‘tkazing.','Измерьте грудь по самой широкой части, держа ленту горизонтально.'):
+      T('Shu brendda kiyadigan o‘lchamingizni yozing.','Укажите размер, который носите у этой марки.');
+    pane.append(el('p',hint));
+    if(chartLabel||uniq)pane.append(gender);
+    // Label conversions and physical measurements are separate inputs.
+    // birkenstock.com/jp (EU/JP) and salomon.jp/pages/sizing-charts
+    const pairs=()=>{
+      if(birk)return [22.5,23,24,24.5,25,26,26.5,27,28,28.5,29,30,30.5,31,32,32.5].map((jp,i)=>[String(35+i),String(jp)]);
+      if(sal)return ['36','36 2/3','37 1/3','38','38 2/3','39 1/3','40','40 2/3','41 1/3','42','42 2/3','43 1/3','44','44 2/3'].map((eu,i)=>[eu,String(22+i*.5)]);
+      const table=chartLabel&&S.shoeTables[S.series(brand,gender.value)];
+      return table?table[0].map((jp,i)=>[String(table[1][i]),String(jp)]):[];
     };
-    input.oninput=()=>out.replaceChildren();
-    input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();check();}};
-    pane.append(fields,button(T('Tekshirish','Проверить'),check),out,
-      el('p',child?T('Bo‘yga yaqin yorliqlar ko‘rsatiladi (±5 sm). Model jadvali bilan tekshiring.','Показаны ближайшие отметки роста (±5 см). Сверьте с таблицей модели.'):T('Yorliq bo‘yicha solishtirish. Fason va qolip farq qilishi mumkin.','Сравнение по маркировке. Посадка может отличаться.')));
+    const mapSize=(value,from,to)=>from===to?value:pairs().find(row=>row[from==='EU'?0:1]===value)?.[to==='EU'?0:1];
+    function showLabels(){
+      if(!unit||!pairs().length)return;
+      for(const b of document.querySelectorAll('#sizeOptions [data-detail-size]')){
+        const value=b.dataset.detailSize,other=unit==='JP'?'EU':'JP',second=mapSize(value,unit,other);
+        b.textContent=unit+' '+value;
+        if(second)b.append(el('small',other+' '+second));
+      }
+    }
+    showLabels();
+    const input=el('input');input.type='text';input.autocomplete='off';input.maxLength=80;
+    const label=el('label',unit?T('O‘lcham yoki savolingiz','Размер или вопрос'):child?T('Bolaning bo‘yi, sm','Рост ребёнка, см'):sock?T('Oyoq uzunligi, sm','Длина стопы, см'):uniq?measure+T(', sm',', см'):T('Odatdagi o‘lcham','Привычный размер'));
+    input.placeholder=unit?(pairs().length?'EU 41 · JP 26':unit+' '+sizes[0]):child?'120':sock?'25.5':uniq?(bottom?'78':'92'):localSize(sizes[0]);
+    if(child||sock||uniq)input.inputMode='decimal';
+    label.append(input);pane.append(label);
+    const note=t=>out.append(el('p',t));
+    function offer(v){
+      const size=sizes.find(x=>S.norm(x)===S.norm(v));
+      if(!size){note(T('Bu o‘lcham hozir ro‘yxatda yo‘q.','Сейчас этого размера нет в списке.'));return;}
+      const name=(unit?unit+' ':'')+localSize(size);
+      const list=colors(p),matrix=p.supplier?.matrix;
+      const eligible=list.map((c,i)=>[c,i]).filter(([c])=>Array.isArray(matrix?.[c])&&matrix[c].includes(size));
+      const current=matrix?.[list[detailColorIndex]];
+      if(eligible.length&&(detailColorIndex<0||Array.isArray(current)&&!current.includes(size))){
+        note(name+' · '+(detailColorIndex<0?T('Rangni tanlang','Выберите цвет'):T('Tanlangan rangda yo‘q. Boshqa ranglar','В этом цвете нет. Другие цвета')));
+        for(const [c,i] of eligible)out.append(button(BurandoShop.color(c),()=>{
+          if(p!==detailProduct)return;
+          selectColor(i);selectSize(size);
+          if(detailSize===size)note(T('Tanlandi','Выбрано')+' · '+name+' · '+BurandoShop.color(c));
+        }));
+      }else offerSize(p,size,out);
+    }
+    const uncertain=()=>note(T('Aniq moslik topilmadi. O‘lchamni tekshiring yoki quyidagi tugma orqali admindan so‘rang.','Точного совпадения нет. Проверьте размер или уточните у администратора ниже.'));
+    function check(){
+      out.replaceChildren();
+      const raw=S.norm(input.value),intent=S.intent(raw);
+      if(!raw)return note(T('Avval o‘lchamni kiriting.','Сначала укажите размер.'));
+      if(intent==='refund'&&/almashtir|qaytar|обмен|возврат/.test(raw))return note(caution());
+      if(intent==='shipping'&&/yetkaz|keladi|достав|приед/.test(raw))return note(delivery());
+      if(intent==='payment'&&/tolov|tolay|оплат/.test(raw))return note(py());
+      if(unit){
+        if(/\bus\b|\buk\b|кг|\bkg\b/.test(raw))return uncertain();
+        const nums=raw.match(/\d+(?:\.\d+)?(?: [12]\/3)?/g)||[];
+        if(!nums.length&&intent==='fit')return note(T('Ikkala oyoqni tik turib, tovondan eng uzun barmoqqacha o‘lchang. Uzunroq natijani «26 sm» kabi yozing.','Стоя измерьте обе стопы от пятки до самого длинного пальца. Введите большее значение, например «26 см».'));
+        if(nums.length!==1||/-\s*\d/.test(raw))return uncertain();
+        const v=nums[0],n=Number(v);
+        let from=/jp|япон/.test(raw)?'JP':/eu|евро/.test(raw)?'EU':parseFloat(v)>=34?'EU':'JP';
+        if(!/jp|eu/.test(raw)&&/sm|cm|см|oyoq|oyog|стоп/.test(raw)){
+          if(sal&&n>=21.5&&n<=28){from='JP';const jp=String(Math.ceil(n*2)/2+.5);note(T('Salomon jadvali bo‘yicha taxminiy o‘lcham','Ориентир по таблице Salomon')+' · JP '+jp);return offer(jp);}
+          if(['nike','adidas'].includes(system)&&unit==='EU'){
+            const r=S.shoe(brand,gender.value,n);if(!r)return uncertain();
+            note(T('Oyoq uzunligi bo‘yicha taxminiy o‘lcham','Ориентир по длине стопы')+' · EU '+r.eu);return offer(r.eu);
+          }
+          if(!birk)return note(T('Oyoq uzunligi va JP yorlig‘i farq qilishi mumkin. Yorliqdagi o‘lchamni yozing yoki admindan so‘rang.','Длина стопы и маркировка JP могут отличаться. Введите размер с бирки или уточните у администратора.'));
+          if(!pairs().some(row=>row[1]===v))return uncertain();
+          note(T('Taxminiy moslik. Oyoq kengligini ham tekshiring.','Ориентир. Учитывайте также ширину стопы.'));
+        }
+        const value=mapSize(v,from,unit);
+        if(!value)return uncertain();
+        const eu=mapSize(v,from,'EU'),jp=mapSize(v,from,'JP');
+        if(eu&&jp)out.append(el('b','EU '+eu+' · JP '+jp));
+        return offer(value);
+      }
+      if(sizes.some(x=>S.norm(x)===raw)&&!child)return offer(raw);
+      if(!/^\d{1,3}(?:\.\d)?(?:\s*(?:sm|cm|см))?$/.test(raw))return uncertain();
+      const n=parseFloat(raw);
+      if(uniq){
+        const matches=S.clothes(gender.value,bottom?'waist':'chest',n);
+        if(!matches.length)return uncertain();
+        note(T('UNIQLO Japan umumiy jadvali bo‘yicha taxmin','Ориентир по общей таблице UNIQLO Japan'));
+        matches.forEach(r=>{note(r.size+' · '+r.min+'–'+r.max+T(' sm',' см'));offer(r.size)});return;
+      }
+      const results=sizes.filter(v=>child?Math.abs(parseInt(v)-n)<=5:sock&&n>=parseFloat(v)&&n<=parseFloat(v.split('-')[1]));
+      if(!results.length)return uncertain();
+      if(child)note(T('Bo‘yga yaqin o‘lchamlar (±5 sm).','Ближайшие размеры по росту (±5 см).'));
+      results.forEach(offer);
+    }
+    const clear=()=>out.replaceChildren();
+    if(unit||child||sock||uniq){
+      const how=el('details',null,'fit-help');
+      how.append(el('summary',T('Qanday o‘lchayman?','Как измерить?')),el('p',unit||sock?
+        T('Qog‘ozni devorga tirab qo‘ying. Tovoningizni devorga tekkizib, eng uzun barmoq uchini belgilang. Ikkala oyoqni o‘lchang va kattaroq natijani oling. JP belgisi har doim ham oyoq uzunligiga teng emas.','Положите лист у стены, прижмите пятку к стене и отметьте кончик самого длинного пальца. Измерьте обе стопы и возьмите большее значение. Оно не всегда совпадает с маркировкой JP.'):
+        child?T('Bolani devor yoniga tik turg‘izing. Boshining eng yuqori nuqtasini belgilang va poldan belgigacha o‘lchang.','Поставьте ребёнка у стены. Отметьте макушку и измерьте расстояние от пола до отметки.'):
+        T('O‘lchov tasmasini kiyim ustidan emas, bevosita tana atrofidan o‘tkazing. Natijani santimetrda kiriting.','Снимите мерку по телу без верхней одежды. Введите результат в сантиметрах.')));
+      pane.append(how);
+    }
+    input.oninput=clear;gender.onchange=()=>{clear();showLabels()};
+    input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();check()}};
+    pane.append(button(T('O‘lchamni tekshirish','Проверить размер'),check),out);
+    root.append(pane);
   }
   function offerSize(p,value,out){
     const list=p.supplier?.matrix?.[colors(p)[detailColorIndex]];

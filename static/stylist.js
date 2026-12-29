@@ -125,7 +125,7 @@
     }
     return true;
   }
-  const api={intent,parse,match,shoe,clothes,gender,series,norm};
+  const api={intent,parse,match,shoe,clothes,gender,series,norm,shoeTables};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
   else window.Stylist=api;
 })();

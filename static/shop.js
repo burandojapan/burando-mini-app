@@ -6,6 +6,7 @@ window.BurandoShop = (()=>{
   const link=(url,txt)=>{const a=el('a','shop-link',txt);a.href=url;a.target='_blank';a.rel='noopener noreferrer';return a;};
   const productLabel=p=>{ const n=modelNames[p?.id];return n?.[0]===p?.title_uz&&n?n:null; };
   const names={
+    'GRAY TAUPE':['Kulrang-bej','Серо-бежевый'],CHARCOAL:['Grafit','Графитовый'],CARAFE:['To‘q jigarrang','Тёмно-коричневый'],'BASALT GRAY':['Bazalt kulrang','Базальтово-серый'],
     'OFF WHITE':['Sutrang','Молочный'],'DARK GREEN':['To‘q yashil','Тёмно-зелёный'],'DARK BROWN':['To‘q jigarrang','Тёмно-коричневый'],
     'DARK GRAY':['To‘q kulrang','Тёмно-серый'],'LIGHT GRAY':['Och kulrang','Светло-серый'],'LIGHT BLUE':['Havorang','Голубой'],
     'LIGHT GREEN':['Och yashil','Светло-зелёный'],BLUE:['Ko‘k','Синий'],GRAY:['Kulrang','Серый'],NAVY:['To‘q ko‘k','Тёмно-синий'],
@@ -14,9 +15,9 @@ window.BurandoShop = (()=>{
     PINK:['Pushti','Розовый'],PURPLE:['Binafsha','Фиолетовый'],GREEN:['Yashil','Зелёный'],ORANGE:['To‘q sariq','Оранжевый'],
     YELLOW:['Sariq','Жёлтый'],'Oq/Qizil':['Oq / qizil','Белый / красный'],'Qora/Oq':['Qora / oq','Чёрный / белый'],Bej:['Bej','Бежевый']
   };
-  const color=c=>Object.hasOwn(names,c)?tr(...names[c]):c;
+  const color=c=>{const key=Object.hasOwn(names,c)?c:String(c).toUpperCase();return Object.hasOwn(names,key)?tr(...names[key]):c;};
   const shipping=()=>tr('Yaponiyadan O‘zbekistongacha yetkazish narx ichida. Taxminan 7–10 kun. O‘zbekiston ichida yetkazish alohida to‘lanadi.','Доставка из Японии до Узбекистана включена, ориентировочно 7–10 дней. Доставка по Узбекистану оплачивается отдельно.');
-  const sizeRule=()=>tr('Buyurtma asosida keltirilgan mahsulot o‘lchami mos kelmasa, almashtirilmaydi.','Товар под заказ не обменивается из-за неподходящего размера.');
+  const sizeRule=()=>tr('Buyurtmadan oldin o‘lchamni tekshiring. O‘lchami mos kelmagan mahsulot almashtirilmaydi.','Товар под заказ не обменивается из-за неподходящего размера.');
   const sessionParams=new URLSearchParams(location.search);
   const ref=(sessionParams.get('utm_source')||sessionParams.get('src')||'').toLowerCase();
   const source=(['instagram','ig'].includes(ref)||/^(https:\/\/)?([a-z]+\.)?instagram\.com\//i.test(document.referrer))?'instagram':
@@ -103,8 +104,9 @@ window.BurandoShop = (()=>{
     variantFacts(p);
     const c=colors(p)[detailColorIndex],warning=$('#photoWarning');
     const sz=p.sizes?.length&&!detailSize;
+    if(singleSize(p))$('#selectedSizeText').textContent=detailSize?localSize(detailSize):tr('Bu rangda qolmagan','Нет в этом цвете');
     const co=colors(p).length&&!c;
-    $('#detailAddBtn').textContent=sz?T[lang].selectSize:co?T[lang].selectColor:T[lang].detailAdd;
+    $('#detailAddBtn').textContent=sz&&singleSize(p)?tr('Boshqa rang tanlang','Выберите другой цвет'):sz?T[lang].selectSize:co?T[lang].selectColor:T[lang].detailAdd;
     $('#selectedColorText').textContent=c?color(c):T[lang].selectColor;
     warning.hidden=!c||!!p.color_images?.[c];
     warning.replaceChildren();
@@ -112,6 +114,7 @@ window.BurandoShop = (()=>{
     $('.detail-main-img-wrap').classList.toggle('shop-sample',!warning.hidden);
     const different=c&&p.color_images?.[c]&&p.images[detailImageIndex]!==p.color_images[c];
     $('#detailBadge').textContent=!warning.hidden?tr('Namuna','Образец'):different?tr('Tanlov · ','Выбрано · ')+color(c):'🇯🇵 '+badge(p);
+    $('#productSupport').hidden=!!p.sizes?.length;
     $('#productSupport').replaceChildren(help(p,tr('O‘lcham va mavjudligini so‘rash ↗','Уточнить размер и наличие ↗')));
     const guideHelp=$('#sizeGuideHelp');
     if(guideHelp)guideHelp.href=inquiryUrl(p);
@@ -120,25 +123,23 @@ window.BurandoShop = (()=>{
     const p=detailProduct;
     const id=p.sizes?.length&&!p.sizes.includes(detailSize)?'size':colors(p).length&&!colors(p)[detailColorIndex]?'color':null;
     if(!id)return true;
-    const box=$('#'+id+'Block');
+    const box=$('#'+(id==='size'&&singleSize(p)?'color':id)+'Block');
     box.scrollIntoView?.({block:'center'});box.querySelector('button')?.focus({preventScroll:true});
-    showToast(id==='size'?T[lang].selectSize:T[lang].selectColor);return false;
+    showToast(id==='size'&&!singleSize(p)?T[lang].selectSize:T[lang].selectColor);return false;
   }
   function guide(){
-    const p=detailProduct,n=productLabel(p),shoe=['shoes','oncloud'].includes(p.category);
-    const root=$('#sizeGuide');root.replaceChildren();
-    const d=el('details','measure');
-    d.append(el('summary','',tr('O‘lchamni qanday tanlayman?','Как выбрать размер?')));
-    d.append(el('p','',shoe?tr('Tik turgan holda ikkala oyoqni tovondan eng uzun barmoqqacha o‘lchang. Kattaroq natijani tanlang. Brend va modelga qarab o‘lcham farq qiladi.','Стоя измерьте обе стопы от пятки до самого длинного пальца. Ориентируйтесь на большую стопу. Размеры отличаются у разных марок и моделей.'):
-       p.category==='accessories'?tr('Paypoq uchun oyoq uzunligini santimetrda o‘lchab, mos oraliqni tanlang.','Для носков измерьте длину стопы в сантиметрах и выберите подходящий диапазон.'):
-       tr('O‘zingizga mos kiyimni tekis yoying. Ustki kiyim uchun ko‘krak kengligi va uzunligini, shim uchun bel va ichki pocha uzunligini o‘lchang. Model o‘lchamlari bilan solishtiring.','Разложите подходящую вещь. Для верха измерьте ширину по груди и длину, для брюк — пояс и внутренний шов. Сравните с мерками модели.')));
-    if(n)d.append(link(`https://www.uniqlo.com/jp/ja/products/E${n[3]}-000/00`,tr('UNIQLO’da modelni ko‘rish ↗','Модель на сайте UNIQLO ↗')));
-    const guideHelp=help(p,tr('Tanlashda yordam ↗','Помощь с выбором ↗'));
-    guideHelp.id='sizeGuideHelp';
-    d.append(guideHelp);
-    root.append(d,el('p','size-rule',sizeRule()));
-    window.Boutique?.fit(root,p);
-    $('#sizeLabel').textContent=T[lang].size+(p.category==='oncloud'?' · JP (cm)':p.id==='BD-000001'?' · EU':'');
+    const p=detailProduct,root=$('#sizeGuide'),unit=sizeSystem(p);
+    root.replaceChildren();
+    $('#sizeBlock').classList.toggle('one-only',singleSize(p));
+    $('#sizeLabel').textContent=T[lang].size+(unit?' · '+unit:'');
+    if(!p.sizes?.length)return;
+    if(singleSize(p)){
+      const hat=/beanie|cap\b|hat\b|shapka/i.test(p.title_uz);
+      root.append(el('p','one-info',hat?tr('Bu model bitta o‘lchamda chiqadi. Bosh aylanasini qoshdan biroz yuqorida o‘lchang. Mos kelishiga ishonchingiz komil bo‘lmasa, admindan aniqlashtiring.','У модели один размер. Измерьте обхват головы чуть выше бровей. Если сомневаетесь, уточните посадку у администратора.'):tr('Bu model uchun o‘lcham tanlash shart emas.','Для этой модели выбирать размер не нужно.')));
+    }else window.Boutique?.fit(root,p);
+    const a=help(p,tr('Admindan aniqlashtirish ↗','Уточнить у администратора ↗'));
+    a.id='sizeGuideHelp';
+    root.append(a,el('p','size-rule',sizeRule()));
   }
   function reviewSection(root,rows,home=false){
     root.replaceChildren();
@@ -203,7 +204,7 @@ window.BurandoShop = (()=>{
     if(!host||host.dataset.sku!==p.id)return;
     const list=colors(p),chosen=list[detailColorIndex]||'',matrix=p.supplier?.matrix;
     const sizes=(chosen&&Array.isArray(matrix?.[chosen]))?matrix[chosen]:p.sizes||[];
-    const jp=/\bJP\b/i.test(p.desc_uz||'')&&['shoes','oncloud'].includes(p.category);
+    const unit=sizeSystem(p);
     host.replaceChildren();
     const row=(label,value)=>{
       if(value)host.append(el('dt','',label),el('dd','',value));
@@ -216,7 +217,7 @@ window.BurandoShop = (()=>{
     row(tr('Artikul','Артикул'),ref==='L477242'&&expanse(p)?'L47724200':ref);
     row(tr('Rang','Цвет'),chosen?color(chosen):list.length<=6?list.map(color).join(' · '):list.length+tr(' xil rang',' • варианты ниже'));
     if(sizes.length||chosen&&matrix){
-      row(tr('O‘lchamlar','Размеры')+(jp?tr(' · JP (sm)',' · JP (см)'):''),
+      row(tr('O‘lchamlar','Размеры')+(unit?' · '+unit:''),
         sizes.length?sizes.map(localSize).join(' · '):tr('Bu rangda qolmagan','В этом цвете нет в наличии'));
       if(!chosen&&list.length>1&&matrix)row(tr('Mavjudlik','Наличие'),tr('Aniq o‘lchamlarni ko‘rish uchun rang tanlang.','Выберите цвет, чтобы увидеть доступные размеры.'));
     }
@@ -224,8 +225,8 @@ window.BurandoShop = (()=>{
   function specifications(p,guide,description){
     const facts=el('dl','product-facts');
     facts.id='variantFacts';facts.dataset.sku=p.id;
-    if(p.sizes?.length){
-      const skip=button('jump-sizes',tr('O‘lcham tanlash ↓','К выбору размера ↓'),()=>{
+    if(p.sizes?.length&&!singleSize(p)){
+      const skip=button('jump-sizes',tr('O‘lchamni topish ↓','Подобрать размер ↓'),()=>{
         const block=$('#sizeBlock');
         block.scrollIntoView({block:'center'});
         block.querySelector('button:not(:disabled)')?.focus({preventScroll:true});
@@ -286,14 +287,13 @@ window.BurandoShop = (()=>{
       sweat:tr('Ustma-ust kiyish uchun yelka kengligi va yeng uzunligini tekshiring.','Для многослойного образа проверьте ширину плеч и длину рукава.'),
       home:tr('Uyda erkin harakatlanish uchun bel va bo‘ksada yetarlicha joy qoldiring.','Оставьте запас в талии и бёдрах, чтобы дома было удобно двигаться.')
     };
-    const hint=shoe?tr('Kechga yaqin ikkala oyoqni ham tik turgan holda o‘lchang. Kattaroq oyoq bo‘yicha brend jadvalidan razmer tanlang.','Вечером измерьте обе стопы стоя. Подбирайте размер по большей стопе по таблице бренда.'):advice[kind];
+    const hint=!shoe&&!singleSize(p)&&advice[kind];
     guide.append(el('strong','',tr('Mahsulot haqida','О товаре')));
     description.before(guide);guide.append(description);
     specifications(p,guide,description);
     if(/AIRism/i.test(name))guide.append(el('p','',tr('AIRism issiq kunlarda teridan namlikni uzoqlashtirishga yordam beradi.','AIRism помогает отводить влагу от кожи в жару.')));
     else if(/HEATTECH/i.test(name))guide.append(el('p','',tr('HEATTECH tana ajratgan namlikdan foydalanib issiqlik hosil qiladi. Salqin havoda qo‘shimcha qatlam sifatida qulay.','HEATTECH преобразует влагу тела в тепло. Подходит как дополнительный слой в прохладную погоду.')));
-    if(!hint && kind==='goods')guide.append(el('p','',tr('Kundalik foydalanish uchun tanlayotganda o‘lchami va materialini tekshiring. Ma’lumot yetishmasa, quyidagi tugma orqali model kodi bilan so‘rashingiz mumkin.','Перед покупкой проверьте размеры и материал. Если данных не хватает, задайте вопрос с кодом модели кнопкой ниже.')));
-    if(hint)guide.append(el('strong','',tr('Tanlash bo‘yicha maslahat','Как выбрать')),el('p','',hint));
+    if(hint)guide.append(el('p','',hint));
   }
   function detail(){
     const p=detailProduct;if(!p)return;

@@ -341,7 +341,17 @@ function matchesCatalogCategory(p, category) {
   return category === "shoes" && p.category === "oncloud";
 }
 
+function singleSize(p){
+  return p?.sizes?.length===1 && /^(one[ -]?size|free(?: size)?|osfa|os|универсальный)$/i.test(p.sizes[0].trim());
+}
+function sizeSystem(p){
+  if(!['shoes','oncloud'].includes(p.category)||!p.sizes?.length)return '';
+  if(p.sizes.every(v=>Number(v)>=15&&Number(v)<=33))return 'JP';
+  if(p.sizes.every(v=>parseFloat(v)>=34&&parseFloat(v)<55))return 'EU';
+  return '';
+}
 function localSize(value){
+  if(/^(one[ -]?size|free(?: size)?|osfa|os|универсальный)$/i.test(value))return lang==='ru'?'Единый размер':'Yagona o‘lcham';
   const ru=lang==='ru';
   return String(value).replace('首周り',ru?'Ворот ':'Yoqa ').replace('着丈',ru?'Длина ':'Uzunlik ')
     .replace(/ヶ月/g,ru?' мес.':' oy').replace(/歳/g,ru?' лет':' yosh').replace(/cm/g,ru?' см':' sm');
@@ -1101,6 +1111,10 @@ function variantState() {
   const p=detailProduct;if(!p)return;
   const selected=colors(p)[detailColorIndex],list=p.supplier?.matrix?.[selected];
   const sizes=Array.isArray(list)?list:p.sizes||[];
+  if(singleSize(p)&&sizes.includes(p.sizes[0])){
+    detailSize=p.sizes[0];
+    $('#selectedSizeText').textContent=localSize(detailSize);
+  }
   if(detailSize&&!sizes.includes(detailSize)){
     detailSize='';$('#selectedSizeText').textContent=T[lang].selectSize;
   }
