@@ -10,6 +10,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 ROOT = Path(__file__).resolve().parent
 STATIC = ROOT.parent / "static"
 ASSETS = (
+    "winter.css", "winter.js",
     "specs.json", "visual-match.js", "image-search.css", "showcase.css", "showcase.js", "brand-nav.css", "brands/adidas.svg", "brands/on.svg", "brands/nike.svg",
     "brands/tiger.svg", "brands/uniqlo.svg", "brands/asics.svg", "brands/nb.svg", "brands/ugg.svg", "brands/salomon.svg", "brands/gu.svg",
     "boutique.css", "boutique.js", "stylist.js", "japan.js",

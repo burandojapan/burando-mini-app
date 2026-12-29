@@ -1,0 +1,39 @@
+#ny{position:relative;display:flex;align-items:center;max-width:900px;margin:auto;height:74px;background:linear-gradient(115deg,#122944,#214971 75%,#37668c);overflow:hidden;isolation:isolate}
+#ny button,#nyGame button{border:0;font-family:inherit;touch-action:manipulation}
+#ny button{color:white;background:none}
+#nyPlay{flex:1;height:100%;text-align:left;padding:0 0 7px max(15px,4%);z-index:1}
+#nyPlay b,#nyPlay span{display:block}
+#nyPlay b{font-size:clamp(16px,4.6vw,20px);letter-spacing:-.35px}
+#nyPlay span{font-size:13px;font-weight:600;color:#cdeaff;margin-top:4px}
+#nySwitch{width:44px;height:48px;z-index:1;margin:0 4px 7px 0}
+#nySwitch svg{width:23px;vertical-align:middle}
+#nySwitch[aria-pressed=false]{opacity:.65;text-decoration:line-through}
+#nyArt{position:absolute;right:36px;bottom:0;width:min(41%,195px);pointer-events:none}
+.nyBank{position:absolute;bottom:-1px;width:100%;height:14px;transform-origin:bottom;animation:nyPile 36s ease-out both;pointer-events:none}
+.nySeason .topbar .jp-mark{position:relative;overflow:visible}
+.nySeason .jp-mark:before{content:'';position:absolute;top:-3%;left:3%;width:94%;height:32%;border-radius:55% 50% 30% 36%/98% 95% 30% 35%;background:white;box-shadow:0 2px #cfdeef;transform:rotate(-12deg);animation:nyPile 24s both;transform-origin:bottom}
+.nyFlakes{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:51;contain:strict}
+.nyFlakes i{position:absolute;top:-10px;border-radius:50%;background:#fff;box-shadow:0 0 2px #72a2cd9c;animation:nyFall linear infinite}
+@keyframes nyPile{from{scale:1 .35}to{scale:1 1}}
+@keyframes nyFall{0%{transform:translate(-8px,0)}45%{transform:translate(16px,47vh)}100%{transform:translate(-13px,105vh)}}
+body:is(.catalog-view,.search-mode) #ny,body:has(.modal.open,.drawer.open,#cartDrawer.open,dialog[open])>#nySky,.nyOff .nyFlakes{display:none}
+.nyOff :is(.nyBank,.jp-mark:before){animation:none}
+#nyGame{width:min(92vw,390px);max-height:92dvh;padding:0;margin:auto;border:0;border-radius:24px;background:#f6faff;color:#101f34;text-align:center;box-shadow:0 18px 64px #05163255}
+#nyGame::backdrop{background:#040f20b8}
+body:has(#nyGame[open]){overflow:hidden}
+#nyStage{position:relative;overflow:hidden;background:linear-gradient(#10203a,#34648f 72%,#e2f2ff);width:100%;height:min(41vh,300px);display:grid;place-items:center}
+#nyStage>svg{width:100%;height:100%;position:absolute}
+#nyStage .nyFlakes{position:absolute;z-index:1}
+#nyClose{position:absolute;top:10px;right:10px;width:42px;height:42px;border-radius:50%;background:#10243ea6;color:white;font-size:26px;z-index:2}
+#nyGame h2{font-size:22px;margin:16px 8px 6px}
+#nyNote{font-size:14px;line-height:1.4;color:#455d74;margin:0 12px 16px}
+#nyNext,#nyReset{font-size:16px;font-weight:bold;min-height:46px;border-radius:14px}
+#nyNext{width:calc(100% - 32px);background:#bd1c35;color:white;margin-bottom:16px}
+#nyReset{color:#294764;background:none;margin:-10px 0 6px}
+#nyGame [hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){.nySeason .nyBank,.nySeason .jp-mark:before{animation:none}}
+@media(max-width:355px){#nyArt{width:35%;right:34px}#nyPlay b{font-size:15px}#nyPlay span{font-size:12px}}
+#nyArt{mask-image:linear-gradient(90deg,transparent,#000 22%,#000 90%,transparent);-webkit-mask-image:linear-gradient(90deg,transparent,#000 22%,#000 90%,transparent)}
+#nyGame #nyFigure{height:94%;top:3%}
+#nyStage .nyFlakes i{animation-duration:6s!important}
+.nySeason .topbar .jp-mark:before{top:-6%;height:38%;animation-duration:14s}
