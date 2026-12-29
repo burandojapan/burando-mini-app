@@ -41,6 +41,7 @@ def make_assets():
               "shop.css": (ROOT / "shop.css").read_text(encoding="utf-8")}
     for name in ASSETS:
         assets["static/" + name] = (STATIC / name).read_text(encoding="utf-8")
+    assets["static/burando-share-v1.png"] = (STATIC / "burando-share-v1.png").read_bytes()
     assets["static/winter-gift.webp"] = (STATIC / "winter-gift.webp").read_bytes()
     for link in re.findall(r'(?:href|src)="/([^"?]+)', html):
         if link not in assets:
