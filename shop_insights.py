@@ -74,6 +74,66 @@ def install(app, ns, db, authorized, throttle):
             'posthog': bool(os.getenv('POSTHOG_PROJECT_TOKEN') and os.getenv('POSTHOG_REGION') in ('eu','us') and os.getenv('BURANDO_POSTHOG_ENABLED')=='1')
         }
 
+    @app.get('/api/admin/hq-similar/{code}')
+    async def similar(code: str,x_admin_key: str=Header(default='')):
+        ns.require_admin_key(x_admin_key)
+        if not re.fullmatch(r'BD-[0-9]{1,12}',code):
+            raise HTTPException(422,'Invalid product')
+        return await db('POST','rpc/burando_similar_hq',json={'p_code':code})
+
+    @app.get('/api/admin/hq-stream')
+    async def stream(x_admin_key: str=Header(default='')):
+        ns.require_admin_key(x_admin_key)
+        import asyncio
+        import base64
+        from fastapi.responses import StreamingResponse
+        from urllib.parse import urlsplit,quote
+        import websockets
+        host=urlsplit(ns.SUPABASE_URL).hostname or ''
+        if not re.fullmatch('[a-z0-9]+[.]supabase[.]co',host):
+            raise HTTPException(503)
+        def role(token):
+            try:
+                return json.loads(base64.urlsafe_b64decode(token.split('.')[1]+'==='))['role']
+            except Exception:
+                return ''
+        public_key=ns.SUPABASE_KEY
+        if not (role(public_key)=='anon' or public_key.startswith('sb_publishable_')) or role(ns.SUPABASE_SERVICE_KEY)!='service_role':
+            raise HTTPException(503,'Realtime kalitlari mos emas')
+        async def events():
+            topic='realtime:burando_hq_orders'
+            url='wss://'+host+'/realtime/v1/websocket?apikey='+quote(public_key,safe='')+'&vsn=1.0.0'
+            try:
+                async with websockets.connect(url,open_timeout=8,close_timeout=2,max_size=65536) as ws:
+                    await ws.send(json.dumps(dict(topic=topic,event='phx_join',ref='1',payload={
+                        'access_token':ns.SUPABASE_SERVICE_KEY,
+                        'config':{'broadcast':{'ack':False,'self':False},'presence':{'enabled':False},'postgres_changes':[],'private':True}})))
+                    ready=False
+                    while True:
+                        try:
+                            msg=json.loads(await asyncio.wait_for(ws.recv(),15))
+                        except asyncio.TimeoutError:
+                            if not ready:
+                                break
+                            await ws.send(json.dumps(dict(topic='phoenix',event='heartbeat',payload={},ref='2')))
+                            yield 'ping\n'
+                            continue
+                        if msg.get('topic')!=topic:
+                            continue
+                        payload=msg.get('payload',{})
+                        if msg['event']=='phx_reply' and payload.get('status')=='ok':
+                            ready=True
+                            yield 'ready\n'
+                        elif ready and msg['event']=='broadcast' and payload.get('event')=='new_order':
+                            yield 'order\n'
+                        elif msg['event'] in ('phx_reply','phx_error','phx_close'):
+                            break
+            except Exception:
+                pass
+            yield 'end\n'
+        return StreamingResponse(events(),media_type='text/plain',headers={'Cache-Control':'no-store, no-transform','X-Accel-Buffering':'no'})
+
+
     @app.get('/api/admin/hq-status')
     async def status(x_admin_key: str=Header(default='')):
         ns.require_admin_key(x_admin_key)

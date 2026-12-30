@@ -14,6 +14,37 @@
   body.setAttribute('aria-live','polite');
   box.append(head,body);
   root.append(box,queue);
+  let controller=null;
+  const watch=el('button','Realtime · ulash','secondary'),hint=el('p','','help');
+  watch.type='button';box.append(watch,hint);
+  function stop(){
+    controller?.abort();controller=null;watch.textContent='Realtime · ulash';hint.textContent='';
+  }
+  document.addEventListener('burando:logout',stop);
+  window.addEventListener('pagehide',stop);
+  watch.onclick=async()=>{
+    if(controller){stop();return}
+    if(!adminKey)return;
+    const handle=new AbortController(),key=adminKey;
+    controller=handle;watch.textContent='Realtime · uzish';hint.textContent='Ulanmoqda…';
+    try{
+      const r=await fetch('/api/admin/hq-stream',{headers:{'X-Admin-Key':key},signal:handle.signal,cache:'no-store'});
+      if(!r.ok)throw Error();
+      const reader=r.body.getReader(),decoder=new TextDecoder();let pending='';
+      while(handle===controller&&key===adminKey){
+        const {done,value}=await reader.read();
+        if(done||handle!==controller||key!==adminKey)break;
+        const lines=(pending+decoder.decode(value,{stream:true})).split('\n');pending=lines.pop();
+        for(const line of lines){
+          if(line==='ready')hint.textContent='Realtime ulandi. Sahifa ochiq turganda signal keladi.';
+          if(line==='order'){hint.textContent='Yangi buyurtma · '+new Date().toLocaleTimeString();toast('Yangi buyurtma');refresh()}
+        }
+      }
+    }catch{}finally{
+      if(handle===controller){stop();hint.textContent='Realtime uzildi. Oddiy yangilash ishlaydi.'}
+    }
+  };
+
   let generation=0;
   function render(d){
     body.replaceChildren();
@@ -81,6 +112,26 @@
     const copy=el('button','Havolani nusxalash','secondary');copy.type='button';
     copy.onclick=async()=>{makeLink();try{await navigator.clipboard.writeText(url.value);copy.textContent='Nusxalandi';}catch{url.select();}};
     details.append(model,src,url,copy);body.append(details);
+    const visual=el('button','Rasmga o‘xshashlarini topish','secondary'),matches=el('div');
+    visual.type='button';
+    visual.onclick=async()=>{
+      if(!model.value)return;
+      const code=model.value;
+      visual.disabled=true;matches.textContent='Qidirilmoqda…';
+      try{
+        const list=await api('/api/admin/hq-similar/'+encodeURIComponent(code));
+        if(model.value!==code)return;
+        matches.textContent=list.length?'Rang va shakl bo‘yicha taxminiy moslik':'O‘xshash mahsulot topilmadi.';
+        for(const item of list){
+          const link=el('a',item.code+' · '+item.name);
+          link.href='https://burando-japan.pages.dev/?product='+encodeURIComponent(item.code);
+          link.target='_blank';link.rel='noopener noreferrer';link.style.display='block';link.style.padding='10px 0';matches.append(link);
+        }
+      }catch{matches.textContent='Qidiruvni qayta sinab ko‘ring.'}finally{visual.disabled=false}
+    };
+    model.addEventListener('change',()=>matches.replaceChildren());
+    details.append(visual,matches);
+
   }
   function moderate(rows){
     queue.replaceChildren(el('h2','Xaridorlar fikri'));
