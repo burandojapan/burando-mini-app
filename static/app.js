@@ -462,7 +462,7 @@ function catalogWindow(list,terms){
 }
 // Keep each 10-minute order stable while paging. Never persist raw search text.
 const homePeriod=600000;
-const homeAccount=tg?.initDataUnsafe?.user?.id || 'browser';
+const homeAccount=globalThis.Telegram?.WebApp?.initDataUnsafe?.user?.id || 'browser';
 const recentKey=homeAccount==='browser'?'br_recent':'br_recent:'+homeAccount;
 const interestsKey='br_interests:'+homeAccount;
 function readHomeArray(key){
@@ -579,10 +579,12 @@ function refreshHomeOrder(){
 function scheduleHome(){
   setTimeout(()=>{scheduleHome();refreshHomeOrder();},homePeriod-Date.now()%homePeriod+20);
 }
+if(typeof window!=='undefined'){
 scheduleHome();
 window.addEventListener('pageshow',refreshHomeOrder);
 window.addEventListener('pagehide',saveBrand);
 document.addEventListener('visibilitychange',()=>document.hidden?saveBrand():refreshHomeOrder());
+}
 function renderProducts() {
   uqFilters();
   const who=$('#uqWho').value, what=$('#uqWhat').value;
