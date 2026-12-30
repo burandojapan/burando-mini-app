@@ -178,7 +178,8 @@ function bind() {
     if (detailProduct) renderProductDetail();
   };
 
-  $("#search").oninput = renderProducts;
+   $("#search").oninput = searchInput;
+  $("#search").onblur = saveBrand;
   $("#cartBtn").onclick = openCart;
   $("#ordersBtn").onclick = openOrders;
   $("#closeOrders").onclick = closeOrders;
@@ -459,40 +460,129 @@ function catalogWindow(list,terms){
   }
   return list.slice(catalogPageIndex*size,(catalogPageIndex+1)*size);
 }
-// Rank once per visit so page boundaries remain stable while shopping.
-const visitSeed=Math.random()*4294967296 >>> 0;
-let rankedIds;
-function recentViews(){
-  try {const ids=JSON.parse(localStorage.getItem('br_recent')||'[]');return Array.isArray(ids)?ids.slice(0,24):[];}catch{return [];}
+// Keep each 10-minute order stable while paging. Never persist raw search text.
+const homePeriod=600000;
+const homeAccount=tg?.initDataUnsafe?.user?.id || 'browser';
+const recentKey=homeAccount==='browser'?'br_recent':'br_recent:'+homeAccount;
+const interestsKey='br_interests:'+homeAccount;
+function readHomeArray(key){
+  try{
+    const value=JSON.parse(localStorage.getItem(key)||'[]');
+    if(Array.isArray(value))return value.slice(0,24);
+  }catch{}
+  return [];
+}
+function recentViews(){return readHomeArray(recentKey);}
+const homeInterests=readHomeArray(interestsKey).filter(x=>typeof x?.brand==='string' && Number.isFinite(x.at));
+let homeOrder, pendingBrand, searchDelay;
+function saveBrand(){
+  clearTimeout(searchDelay);
+  if(!pendingBrand)return;
+  const brand=pendingBrand;
+  pendingBrand=null;
+  const previous=homeInterests.findIndex(x=>x.brand===brand);
+  if(previous>=0)homeInterests.splice(previous,1);
+  homeInterests.unshift({brand,at:Date.now()});
+  homeInterests.splice(5);
+  try{localStorage.setItem(interestsKey,JSON.stringify(homeInterests));}catch{}
+  homeOrder=null;
+}
+function searchInput(){
+  const terms=catalogText($('#search').value).split(/\s+/).filter(Boolean);
+  if(!terms.length)saveBrand();
+  clearTimeout(searchDelay);
+  pendingBrand=null;
+  if(terms.some(t=>t==='on'||t==='gu'||/\p{L}{3}/u.test(t))){
+    const counts=new Map();
+    let total=0;
+    for(const p of products){
+      if(!p.brand||!matchesSearch(p,terms))continue;
+      counts.set(p.brand,(counts.get(p.brand)||0)+1);
+      total++;
+    }
+    for(const [brand,n] of counts){
+      if(n>=total*0.8){pendingBrand=brand;break;}
+    }
+    if(pendingBrand)searchDelay=setTimeout(saveBrand,550);
+  }
+  renderProducts();
+}
+function homeSlot(){return Math.floor(Date.now()/homePeriod);}
+function homeShuffle(items,slot){
+  let seed=(slot^0x93ac8f35)>>>0;
+  for(let i=items.length-1;i>0;i--){
+    seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+    const j=Math.floor(seed/4294967296*(i+1));
+    [items[i],items[j]]=[items[j],items[i]];
+  }
 }
 function forYou(list){
-  if(!rankedIds||rankedIds.size!==list.length){
+  const slot=homeSlot();
+  const paging=catalogPageIndex>0 && catalogResultCount===list.length;
+  if(!homeOrder||homeOrder.ids.size!==list.length||(!paging&&slot!==homeOrder.slot)){
     const recent=recentViews(), weights=new Map();
-    const tags=p=>[p.brand,'kind:'+(p.uniqlo?.kind||p.category),'who:'+p.uniqlo?.who].filter(x=>x&&!x.endsWith('undefined'));
     for(const p of list){
-      const index=recent.indexOf(p.id);
-      const signal=(V7.favorites.has(p.id)?4:0)+(index<0?0:2/(1+index/5));
-      for(const k of tags(p)) weights.set(k,(weights.get(k)||0)+signal);
+      const i=recent.indexOf(p.id);
+      const signal=(V7.favorites.has(p.id)?2:0)+(i<0?0:3/(1+i));
+      if(signal&&p.brand)weights.set(p.brand,(weights.get(p.brand)||0)+signal);
     }
-    const scored=list.map((p,i)=>{
-      let h=visitSeed;
-      for(const ch of p.id)h=Math.imul(h^ch.charCodeAt(0),16777619);
-      h=Math.imul(h^(h>>>16),0x45d9f3b);
-      const affinity=tags(p).reduce((s,k)=>s+Math.log1p(weights.get(k)||0),0);
-      return {p,score:affinity+(h>>>0)/2147483648+1/(1+i/25)};
-    });
-    const pool=scored.sort((a,b)=>b.score-a.score).map(x=>x.p);
-    // Reserve discovery slots for other brands.
-    const ordered=[],used=new Set(),brands=[...new Set(pool.map(p=>p.brand))];
-    for(let i=0;i<Math.min(36,pool.length);i++){
-      const next=(i%4===3 && pool.find(p=>p.brand===brands[Math.floor(i/4)%brands.length]&&!used.has(p.id)))||pool.find(p=>!used.has(p.id));
-      if(!next)break;
-      used.add(next.id);ordered.push(next);
+    const preferred=homeInterests.filter(x=>Date.now()-x.at<14*86400000).map(x=>x.brand);
+    const viewed=[...weights.keys()].sort((a,b)=>weights.get(b)-weights.get(a));
+    homeShuffle(list,slot);
+    const groups=new Map();
+    for(const p of list){
+      if(!groups.has(p.brand))groups.set(p.brand,[]);
+      groups.get(p.brand).push(p);
     }
-    rankedIds=new Map([...ordered,...pool.filter(p=>!used.has(p.id))].map((p,i)=>[p.id,i]));
+    const likes=[...new Set([...preferred,...viewed])].filter(b=>groups.has(b)).slice(0,3);
+    const discovery=[...groups.keys()].filter(b=>!likes.includes(b));
+    homeShuffle(discovery,slot+17);
+    const first=[], used=new Set();
+    // Alternate interest and discovery slots. Give the latest search priority.
+    let turn=0;
+    for(let i=0;i<Math.min(36,list.length);i++){
+      let pick;
+      if(likes.length && i%2===0){
+        const brand=i%4===0?likes[0]:likes[(i>>2)%likes.length];
+        pick=groups.get(brand).pop();
+      }
+      while(!pick && discovery.length){
+        const brand=discovery.shift(), pool=groups.get(brand);
+        pick=pool.pop();
+        if(pool.length)discovery.push(brand);
+      }
+      for(let j=0;!pick&&j<likes.length;j++)pick=groups.get(likes[turn++%likes.length]).pop();
+      if(!pick)break;
+      first.push(pick);used.add(pick.id);
+    }
+    const ordered=first.concat(list.filter(p=>!used.has(p.id)));
+    homeOrder={slot,ids:new Map(ordered.map((p,i)=>[p.id,i]))};
   }
-  return list.sort((a,b)=>rankedIds.get(a.id)-rankedIds.get(b.id));
+  list.sort((a,b)=>homeOrder.ids.get(a.id)-homeOrder.ids.get(b.id));
 }
+function personalHome(){
+  return $('#sortProducts').value==='personal' && activeCategory==='All' && !$('#search').value.trim() &&
+    !$('#favoritesFilter').classList.contains('selected') &&
+    !['brandFilter','sizeFilter','minPrice','maxPrice','uqWho','uqWhat'].some(id=>$('#'+id).value);
+}
+let homeRetry;
+function refreshHomeOrder(){
+  clearTimeout(homeRetry);
+  if(document.hidden||!homeOrder||homeOrder.slot===homeSlot()||catalogPageIndex||!personalHome())return;
+  if(document.querySelector('.modal.open,dialog[open],.search-mode,.photo-results,#products :focus-within')||
+     document.body.style.overflow==='hidden'||window.scrollY>100){
+    homeRetry=setTimeout(refreshHomeOrder,5000);
+    return;
+  }
+  renderProducts();
+}
+function scheduleHome(){
+  setTimeout(()=>{scheduleHome();refreshHomeOrder();},homePeriod-Date.now()%homePeriod+20);
+}
+scheduleHome();
+window.addEventListener('pageshow',refreshHomeOrder);
+window.addEventListener('pagehide',saveBrand);
+document.addEventListener('visibilitychange',()=>document.hidden?saveBrand():refreshHomeOrder());
 function renderProducts() {
   uqFilters();
   const who=$('#uqWho').value, what=$('#uqWhat').value;
@@ -507,8 +597,7 @@ function renderProducts() {
     return matchesSearch(p,terms);
   });
 
-  if($('#sortProducts').value==='personal' && activeCategory==='All' && !terms.length && !who && !what &&
-     !$('#favoritesFilter').classList.contains('selected') && !['brandFilter','sizeFilter','minPrice','maxPrice'].some(id=>$('#'+id).value))forYou(list);
+  if(personalHome())forYou(list);
   const page=catalogWindow(list,terms);
   $("#products").innerHTML = list.length ? page.map(p => `
     <article class="product-card" data-product-id="${escAttr(p.id)}" data-open-product="${escAttr(p.id)}">
@@ -532,7 +621,7 @@ function openProduct(id, preview) {
   if (!detailProduct) return;
   detailSize = "";
   detailColorIndex = detailProduct.colors_uz?.length===1 ? 0 : -1;
-  try{localStorage.setItem('br_recent',JSON.stringify([id,...recentViews().filter(x=>x!==id)].slice(0,24)));}catch{}
+  try{localStorage.setItem(recentKey,JSON.stringify([id,...recentViews().filter(x=>x!==id)].slice(0,24)));}catch{}
   window.BurandoShop?.event('view',detailProduct.id);
   detailQty = 1;
   detailImageIndex = 0;
