@@ -73,7 +73,7 @@
     clothes:/kiyim|одежд/,socks:/paypoq|носк|socks/
   };
   const category=(s)=>Object.keys(kinds).find(k=>kinds[k].test(s));
-  const brandOf=s=>/onitsuka|onitska|onits+uka|оницука|онитсука|mexico|мексико/.test(s)?'onitsuka tiger':
+  const brandOf=s=>/\bgu\b/.test(s)?'gu':/asics|asiks|асикс/.test(s)?'asics':/salomon|saloman|саломон/.test(s)?'salomon':/new\s*balance|нью баланс/.test(s)?'new balance':/\bugg\b|угги/.test(s)?'ugg':/birkenstock|биркеншток/.test(s)?'birkenstock':/onitsuka|onitska|onits+uka|оницука|онитсука|mexico|мексико/.test(s)?'onitsuka tiger':
     /uniqlo|uniklo|юникло/.test(s)?'uniqlo':/nike|найк/.test(s)?'nike':/adidas|адидас/.test(s)?'adidas':
     /canmake|канмейк/.test(s)?'canmake':/\bon\b|oncloud|cloud|клауд|он раннинг/.test(s)?'on':'';
   const gender=p=>/ayol|женск|women|\bwoman\b/i.test([p.title_uz,p.desc_uz,p.desc_ru].join(' '))?'W':/erkak|мужск|\bmen\b/i.test([p.title_uz,p.desc_uz,p.desc_ru].join(' '))?'M':'';
@@ -87,7 +87,7 @@
     const code=s.match(/\bbd-?\d+\b/)?.[0]?.replace(/^bd-?/,'bd-');
     const titles=all.map(p=>norm(p.name||p.title_uz).replace(/^(?:onitsuka tiger|on running|on|uniqlo|nike|adidas|canmake) /,'')).filter(t=>t.length>=4).sort((a,b)=>b.length-a.length);
     const model=titles.find(t=>s.includes(t))||s.match(/cloud[a-z]+|air max(?: \d+)?|mexico 66|samba|gazelle|heattech|hybrid down|seamless|fleece|merino|dentigre|mexico|cloudmonster|mascara|powder|concealer|tint syrup/)?.[0];
-    if(!kind&&brand&&['onitsuka tiger','on','adidas','nike','canmake'].includes(brand))kind=brand==='canmake'?'care':'shoes';
+    if(!kind&&brand==='canmake')kind='care';
     const newKind=kind&&prev.kind&&kind!==prev.kind,ctx=(code||newKind||brand&&prev.brand&&brand!==prev.brand)?{}:{...prev};
     if(/boshidan|заново|сброс|tozala/.test(s))return {intent:'reset',ctx:{}};
     if(/har qanday rang|rang farqi yoq|любой цвет/.test(s))delete ctx.color;
@@ -125,7 +125,35 @@
     }
     return true;
   }
-  const api={intent,parse,match,shoe,clothes,gender,series,norm,shoeTables};
+  // Rank model names by normalized character n-gram similarity. Only use
+  // this as a suggestion, never as an exact inventory or price match.
+  const modelTerms=new WeakMap();
+  function closeNames(s,items){
+    const parts=words(s).filter(w=>w.length>=3&&w.length<=40).slice(0,8);
+    if(!parts.length)return [];
+    const grams=w=>new Set(tokens(w));
+    const keys=parts.map(grams);
+    const hits=[];
+    for(const p of items){
+      let entries=modelTerms.get(p);
+      if(!entries){
+        entries=words(p.title_uz).filter(w=>w.length>=3).map(grams);
+        modelTerms.set(p,entries);
+      }
+      const score=keys.reduce((sum,key)=>{
+        let best=0;
+        for(const e of entries){
+          let common=0;
+          for(const v of e)if(key.has(v))common++;
+          best=Math.max(best,2*common/(e.size+key.size))
+        }
+        return sum+best;
+      },0)/keys.length;
+      if(score>=.45)hits.push([score,p])
+    }
+    return hits.sort((a,b)=>b[0]-a[0]).slice(0,4).map(x=>x[1])
+  }
+  const api={intent,parse,match,closeNames,shoe,clothes,gender,series,norm,shoeTables};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
   else window.Stylist=api;
 })();

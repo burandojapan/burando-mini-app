@@ -28,7 +28,7 @@
     payment:T('Ikki bosqichda to‘lash','Оплата в два этапа'),
     winter:T('UNIQLO qishki kolleksiyasi','Зимняя коллекция UNIQLO'),
     gifts:T('Yangi yil sovg‘alari','Подарки к Новому году'),
-    collection:T('Yaponiya katalogi','Каталог Японии'),seller:T('AI sotuvchi','AI-помощник'),offers:T('Aksiyalar','Акции'),trust:T('BURANDO haqida','О BURANDO'),fit:T('Razmer tanlash','Подбор размера')});
+    collection:T('Yaponiya katalogi','Каталог Японии'),seller:T('Yordamchi','Помощник'),offers:T('Aksiyalar','Акции'),trust:T('BURANDO haqida','О BURANDO'),fit:T('Razmer tanlash','Подбор размера')});
   function home(){
     const bar=$('#boutiqueBar');bar.hidden=false;
     bar.setAttribute('aria-label',T('Xaridor uchun','Для покупателей'));
@@ -198,8 +198,8 @@
     const speech=(s,who='bot')=>log.append(el('p',s,'b-say b-'+who));
     function reset(){
       ctx={};history=[];log.replaceChildren();
-      speech(T('Salom! Men BURANDO katalogidan model topaman. Rang, razmer va dollar hisobidagi byudjetni yozing.','Здравствуйте! Я помогу найти модель в каталоге BURANDO. Напишите цвет, размер и бюджет в долларах.'));
-      for(const sample of [T('Oq krossovka, 42-razmer, $150 gacha','Белые кроссовки 42 размера до $150'),T('Qora kurtka XL','Чёрная куртка XL'),T('Yetkazish qancha?','Сколько стоит доставка?')]){
+      speech(T('Salom! Men BURANDO katalogidan model topaman. Rang, razmer va byudjetni so‘m yoki dollarda yozing.','Здравствуйте! Я помогу найти модель в каталоге BURANDO. Напишите цвет, размер и бюджет в сумах или долларах.'));
+      for(const sample of [T('Oq krossovka, 42-razmer, $150 gacha','Белые кроссовки 42 размера до $150'),T('GU 500 ming so‘mgacha','GU до 500 тыс сум'),T('Qora kurtka XL','Чёрная куртка XL'),T('Yetkazish qancha?','Сколько стоит доставка?')]){
         log.append(button(sample,()=>submit(sample),'b-sample'));
       }
     }
@@ -210,7 +210,18 @@
       for(const n of log.querySelectorAll('.b-sample'))n.remove();
       history.push(s);speech(s,'me');const response=el('div');log.append(response);
       const say=txt=>response.append(el('p',txt,'b-say b-bot'));
-      const result=S.parse(s,ctx,[...products,...catalog()]);ctx=result.ctx;
+      let question=s;
+      const budget=S.norm(s).match(/(\d[\d\s]*(?:[.,]\d+)?)\s*(mln|million|ming|млн|тыс|som|сум|uzs)/i);
+      if(budget){
+        const rate=window.BurandoShop?.uzs(1);
+        if(!rate){say(T('Kurs yuklanmadi. Dollar bilan yozing.','Курс недоступен. Укажите бюджет в долларах.'));return;}
+        const limit=Number(budget[1].replace(/\s/g,'').replace(',','.'))*(/mln|million|млн/.test(budget[2])?1e6:/ming|тыс/.test(budget[2])?1e3:1);
+        const usd=Math.floor(limit/rate*100)/100;
+        if(!Number.isFinite(usd)||usd<1||usd>99999){say(T('Byudjetni tekshiring.','Проверьте бюджет.'));return}
+        question=S.norm(s).replace(budget[0],()=>'$'+usd).replace(/\s+(som|сум|uzs)/g,'');
+        say(T('Byudjet','Бюджет')+' · '+moneyUzs(limit)+' ≈ $'+usd);
+      }
+      const result=S.parse(question,ctx,[...products,...catalog()]);ctx=result.ctx;
       if(result.intent==='reset'){reset();return;}
       if(result.intent==='shipping')say(delivery());
       else if(result.intent==='payment')say(py());
@@ -223,17 +234,32 @@
         const hits=products.filter(p=>S.match(p,ctx)).sort((a,b)=>a.price-b.price);
         const extra=catalog().filter(p=>S.match(p,ctx,true));
         if(hits.length){
+          if(!ctx.kind&&!ctx.size&&!ctx.color&&!ctx.max&&!ctx.code){
+            const likely=S.closeNames(s,hits);
+            if(likely.length){hits.unshift(...likely);const seen=new Set();for(let i=0;i<hits.length;){if(seen.has(hits[i].id))hits.splice(i,1);else seen.add(hits[i++].id)}}
+          }
           say(T('Mos mahsulotlar','Подходящие товары')+' · '+hits.length);
           for(const p of hits.slice(0,6))response.append(productCard(p,null,ctx));
-          if(hits.length>6)say(T('Eng arzon 6 tasini ko‘rsatdim. Rang yoki razmer bilan aniqlashtiring.','Показаны 6 самых доступных. Уточните цвет или размер.'));
+          if(hits.length>6)say(T('6 ta variantni ko‘rsatdim. Rang yoki razmer bilan aniqlashtiring.','Показано 6 вариантов. Уточните цвет или размер.'));
         }else{
           say(T('Sotuvdagi mahsulotlar orasida aniq mos variant topilmadi.','Точного совпадения среди товаров в продаже нет.'));
+          if(ctx.color||ctx.max){
+            const relaxed={...ctx};delete relaxed.color;delete relaxed.max;
+            const near=products.filter(p=>S.match(p,relaxed)).sort((a,b)=>a.price-b.price).slice(0,3);
+            if(near.length&&(ctx.brand||ctx.kind||ctx.model)){
+              say(T('Rang yoki narxi boshqacha variantlar','Варианты с другой ценой или цветом'));
+              near.forEach(p=>response.append(productCard(p,null,relaxed)));
+            }
+          }
           if(extra.length&&(ctx.brand||ctx.kind||ctx.model)){
             say(T('Quyidagi modellarni so‘rashingiz mumkin. Narx, rang va razmer alohida tekshiriladi.','Можно уточнить эти модели. Цена, цвет и размер требуют проверки.'));
             for(const p of extra.slice(0,3))response.append(inquiry(p));
           }
           response.append(chat(T('Admindan so‘rash ↗','Спросить у администратора ↗'),s));
         }
+      }else if(S.closeNames(s,products).length){
+        say(T('Shu modellarni nazarda tutdingizmi?','Возможно, вы искали эти модели?'));
+        for(const p of S.closeNames(s,products))response.append(productCard(p));
       }else say(T('Brend, model yoki mahsulot turini yozing. Yetkazish va to‘lov haqida ham so‘rashingiz mumkin.','Укажите марку, модель или тип товара. Можно спросить о доставке и оплате.'));
       requestAnimationFrame(()=>{log.scrollTop=Math.max(0,response.offsetTop-log.offsetTop-65);});
     }
@@ -258,7 +284,7 @@
     out.setAttribute('aria-live','polite');
     const title=el('strong',T('Qaysi o‘lcham menga mos?','Какой размер мне подойдёт?'));
     pane.append(title);
-    if(unit)title.append(el('span',T('AI yordamchi','AI-помощник'),'fit-chip'));
+    if(unit)title.append(el('span',T('Jadval','Таблица'),'fit-chip'));
     const sizes=p.sizes.map(String);
     const gender=pick([['M',T('Erkaklar','Мужчины')],['W',T('Ayollar','Женщины')]],T('Model turi','Тип модели'));
     if(male)gender.value=male;
@@ -354,6 +380,19 @@
       if(!results.length)return uncertain();
       if(child)note(T('Bo‘yga yaqin o‘lchamlar (±5 sm).','Ближайшие размеры по росту (±5 см).'));
       results.forEach(offer);
+    }
+    if(unit&&pairs().length){
+      const quick=el('div',null,'c36-size');
+      const fill=()=>{
+        quick.replaceChildren();
+        for(const [eu,jp] of pairs()){
+          if(!sizes.includes(unit==='EU'?eu:jp))continue;
+          const b=button('EU '+eu+' · JP '+jp,()=>{input.value='EU '+eu;check();out.scrollIntoView({block:'nearest'})},'c36-btn');
+          quick.append(b)
+        }
+      };
+      const pickSize=el('details',null,'fit-help');pickSize.append(el('summary',T('Mavjud EU va JP o‘lchamlari','Доступные размеры EU и JP')),quick);
+      pickSize.ontoggle=()=>{if(pickSize.open)fill()};gender.addEventListener('change',fill);pane.append(pickSize)
     }
     const clear=()=>out.replaceChildren();
     if(unit||child||sock||uniq){

@@ -58,7 +58,7 @@ window.BurandoShop = (()=>{
     for(const p of list){
       const n=productLabel(p);
       const brand=String(p.brand||'').trim(), name=String(p.title_uz||'').trim();
-      const added=['ASICS','New Balance','UGG','GU','Salomon'].find(b=>name.toLowerCase().startsWith(b.toLowerCase()+' '));
+      const added=['ASICS','New Balance','UGG','GU','Salomon','Birkenstock'].find(b=>name.toLowerCase().startsWith(b.toLowerCase()+' '));
       if (added) p.brand=added;
       else if (/^Onitsuka Tiger\b/i.test(name)) p.brand='Onitsuka Tiger';
       else if (p.category==='oncloud'||/^on(?:[ -]?(?:cloud|running))?$/i.test(brand)||/^On (?:Running|Cloud)/i.test(name)) p.brand='On';
@@ -95,6 +95,7 @@ window.BurandoShop = (()=>{
     const plan=el('div','shop-plan');
     if(rate){
       root.append(el('b','detail-estimate',(detailQty>1?detailQty+' × '+money(p.price,p)+' · ':'')+'≈ '+moneyUzs(sum)));
+      plan.append(el('div','',tr('50% avans','Аванс 50%')+' ≈ '+moneyUzs(Math.round(sum/2))+' · '+tr('yoki 100% to‘lov','или оплата 100%')));
       plan.append(el('small','',`BURANDO · ${rate.date} · `+tr('Aniq summa buyurtmada','Точная сумма при оформлении')));
     }else plan.append(el('small','',tr('So‘mdagi aniq summa buyurtmada hisoblanadi.','Точная сумма в сумах будет рассчитана при оформлении.')));
     root.append(plan,el('p','shop-shipping',shipping()));
@@ -312,8 +313,18 @@ window.BurandoShop = (()=>{
     reviewSection($('#productReviews'),feedbackRows.filter(r=>r.sku===p.id));
     const related=$('#relatedPicks');related.replaceChildren();
     const group=q=>['oncloud','shoes'].includes(q.category)?'shoes':q.category;
+    const tokens=x=>new Set(catalogText(x.title_uz).split(' ').filter(k=>k.length>2));
+    const words=tokens(p), target=colors(p)[detailColorIndex];
+    const rank=q=>{
+      let score=q.brand&&q.brand===p.brand?3:0;
+      if(p.uniqlo?.kind&&p.uniqlo.kind===q.uniqlo?.kind)score+=4;
+      if(target&&colors(q).includes(target))score+=1;
+      if(detailSize&&q.sizes?.includes(detailSize))score+=2;
+      for(const k of tokens(q))if(words.has(k))score+=1;
+      return score-Math.abs(q.price-p.price)/Math.max(1,p.price)
+    };
     const picks=products.filter(q=>q.id!==p.id&&group(p)===group(q))
-      .sort((a,b)=>Math.abs(a.price-p.price)-Math.abs(b.price-p.price)).slice(0,4);
+      .map(q=>[q,rank(q)]).sort((a,b)=>b[1]-a[1]).slice(0,4).map(x=>x[0]);
     related.hidden=!picks.length;
     if(picks.length){
       related.append(el('strong','',tr('O‘xshash mahsulotlar','Похожие товары')));

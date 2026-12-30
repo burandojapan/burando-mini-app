@@ -280,12 +280,15 @@
       if(!candidates.some(p=>V.inCategory(p,group.value))){
         feedback.textContent=text('Bu brend uchun boshqa toifani tanlang.','Выберите другую категорию для этой марки.');return;
       }
-      const [grids,views]=await Promise.all([index(current.signal),galleryIndex(current.signal).catch(()=>null)]);
+      const extra=galleryIndex(current.signal).catch(()=>null);
+      const grids=await index(current.signal).catch(()=>null);
+      const views=await (grids?Promise.race([extra,new Promise(done=>setTimeout(()=>done(null),4500))]):extra);
+      if(!grids&&!views)throw Error('No photo data');
       if(controller!==current||current.signal.aborted)return;
-      const matches=await V.rank(query,candidates,grids,group.value,current.signal,(n,total)=>{
+      const matches=await V.rank(query,candidates,grids||new Map(),group.value,current.signal,(n,total)=>{
         if(controller===current)feedback.textContent=text('Solishtirildi','Сравнили')+' · '+n+' / '+total;
       },views||new Map());
-      matches.partial=!views;
+      matches.partial=!views||!grids;
       if(controller!==current||current.signal.aborted)return;
       if(!matches.checked){feedback.textContent=text('Bu toifada rasmlar hali tayyor emas. Barcha toifalarni tanlang.','В этой категории пока нет фото. Выберите все категории.');return;}
       if(!matches.ids.length){

@@ -166,13 +166,21 @@
   async function rank(query,items,grids,group,signal,progress=()=>{},views=new Map()){
     const candidates=items.filter(p=>p.active!==false&&inCategory(p,group));
     const scores=[],key=signature(query),previews=new Map();
+    // Also compare a center crop for product shots with extra margins.
+    const crop=new Uint8Array(1200);
+    for(let y=0;y<20;y++)for(let x=0;x<20;x++){
+      const offset=3*((2+Math.floor(y*.8))*20+2+Math.floor(x*.8));
+      crop.set(query.rgb.subarray(offset,offset+3),3*(y*20+x));
+    }
+    const zoom=describe(crop,query.ratio),altKey=zoom.uniform?null:signature(zoom);
+    const scoreView=v=>Math.min(compare(key,v),altKey?compare(altKey,v)+.018:Infinity);
     let checked=0,photos=0;
     for(let i=0;i<candidates.length;i++){
       if(signal.aborted)throw new DOMException('Cancelled','AbortError');
       const p=candidates[i],sample=unpack(grids.get(p.id));
       let score=Infinity;
       if(sample&&!sample.uniform){
-        score=Math.min(distance(query,sample),compare(key,signature(sample)));
+        score=Math.min(distance(query,sample),scoreView(signature(sample)));
         photos++;
       }
       for(const raw of views.get(p.id)||[]){
@@ -181,7 +189,7 @@
         const alt=sampleBytes(tagged?raw.slice(2):raw);
         if(alt){
           photos++;
-          const d=compare(key,alt);
+          const d=scoreView(alt);
           if(d<score){
             score=d;
             previews.delete(p.id);

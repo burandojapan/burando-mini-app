@@ -1,0 +1,20 @@
+#savedBasket,body.search-mode #c36News,#c36News[hidden]{display:none!important}
+#c36News{margin:10px 0;color:#142a46}
+.c36-btn,.c36-box summary,.c36-track summary{font:600 14px/1.35 system-ui;cursor:pointer}
+.c36-btn{display:inline-flex;align-items:center;justify-content:center;padding:9px 12px;min-height:42px;border:1px solid #c8daef;border-radius:12px;background:#f2f7ff;color:#153962;max-width:100%;text-align:left;overflow-wrap:anywhere}
+.c36-box,.c36-track{background:#f4f8fc;border:1px solid #d7e3ef;border-radius:16px;padding:12px;margin:9px 0;color:#122a48}
+.c36-box>.c36-btn{margin-top:7px;background:white}
+.c36-row,.c36-size{display:flex;align-items:center;gap:9px}
+.c36-row img{width:46px;height:50px;object-fit:contain;border-radius:10px;background:white}
+.c36-row div{flex:1;min-width:0;font:14px system-ui}
+.c36-row small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#465c78;margin-top:4px}
+.c36-row>.c36-btn{background:#122b4b;color:white;margin:0;flex-shrink:0}
+.c36-size{margin:6px 0 10px;flex-wrap:wrap}
+.c36-track div{font:14px/1.45 system-ui;display:flex;align-items:center;gap:10px;margin:10px 0;color:#566679}
+.c36-track div:before{content:'';width:10px;height:10px;border:2px solid #bac9d9;border-radius:50%}
+.c36-track .complete:before{border-color:#118467;background:#118467}
+.c36-track .current{color:#18365f;font-weight:700}
+.c36-track .current:before{border-color:#144579;box-shadow:0 0 0 3px #d6e6fd}
+#ordersList>.c36-btn{margin:8px 0}
+
+#products .empty .c36-btn{margin:5px auto;display:block;width:100%;text-align:left}

@@ -122,8 +122,9 @@ const moneyUzs = n => new Intl.NumberFormat(lang === 'ru' ? 'ru-RU' : 'uz-UZ', {
 
 async function load() {
   try {
-    const response = await fetch("/api/products", { cache: "no-store", signal: AbortSignal.timeout(30000) });
+    const response = (await window.b36Start) || await fetch("/api/products", { cache: "no-store", signal: AbortSignal.timeout(30000) });
     if (!response.ok) throw new Error("Products load error");
+    window.b36Start=null;
     products = await response.json();
     window.BurandoShop?.prepare(products);
     indexUniqlo(products);
@@ -362,7 +363,7 @@ function catalogText(value) {
 }
 const searchIndex=new WeakMap();
 const aliasesForSearch=new Map([
-  ['найк','nike'],['адидас','adidas'],['асикс','asics'],['юникло','uniqlo'],['уникло','uniqlo'],
+  ['найки','nike'],['nayk','nike'],['nikey','nike'],['asiks','asics'],['оницука','onitsuka'],['onitska','onitsuka'],['onitsuko','onitsuka'],['онклауд','oncloud'],['klaud','cloud'],['saloman','salomon'],['uniklo','uniqlo'],['yuniklo','uniqlo'],['berkenstok','birkenstock'],['найк','nike'],['адидас','adidas'],['асикс','asics'],['юникло','uniqlo'],['уникло','uniqlo'],
   ['саломон','salomon'],['оницука','onitsuka'],['тайгер','tiger'],['кроссовки','sneakers'],
   ['кроссовка','sneakers'],['krossovka','sneakers'],['krasovka','sneakers'],['krossovkalar','sneakers'],
   ['футболка','t shirt'],['futbolka','t shirt'],['kurtka','jacket'],['куртка','jacket'],
@@ -588,7 +589,7 @@ document.addEventListener('visibilitychange',()=>document.hidden?saveBrand():ref
 function renderProducts() {
   uqFilters();
   const who=$('#uqWho').value, what=$('#uqWhat').value;
-  const terms = catalogText($("#search").value).split(/\s+/).filter(Boolean);
+  const terms = catalogText($("#search").value).replace(/\b(mexico|gel|airmax)(\d+)/g,'$1 $2').replace(/\bairmax\b/g,'air max').split(/\s+/).filter(Boolean);
   const t = T[lang];
 
   const list = products.filter(p => {
@@ -601,10 +602,10 @@ function renderProducts() {
 
   if(personalHome())forYou(list);
   const page=catalogWindow(list,terms);
-  $("#products").innerHTML = list.length ? page.map(p => `
+  $("#products").innerHTML = list.length ? page.map((p,i) => `
     <article class="product-card" data-product-id="${escAttr(p.id)}" data-open-product="${escAttr(p.id)}">
       <div class="product-image-wrap">
-        <img src="${escAttr(p.image)}" alt="${escAttr(title(p))}" loading="lazy">
+        <img src="${escAttr(p.image)}" alt="${escAttr(title(p))}" loading="${i<2?'eager':'lazy'}" decoding="async">
       </div>
       <div class="product-info">
         <h3><button type="button" class="card-link" data-open-product="${escAttr(p.id)}">${esc(title(p))}</button></h3>
@@ -612,6 +613,17 @@ function renderProducts() {
       </div>
     </article>
   `).join("") : `<div class="empty">${t.none}</div>`;
+  if(!list.length&&terms.length&&window.Stylist?.closeNames){
+    const near=Stylist.closeNames(terms.join(' '),products.filter(p=>matchesCatalogCategory(p,activeCategory)&&(!who||p.uniqlo?.who===who)&&(!what||p.uniqlo?.kind===what)));
+    if(near.length){
+      const root=$("#products .empty"),label=document.createElement('p');
+      label.textContent=lang==='ru'?'Возможно, вы искали':'O‘xshash nomlar';root.append(label);
+      for(const p of near){
+        const b=document.createElement('button');b.type='button';b.className='c36-btn';b.dataset.openProduct=p.id;
+        b.textContent=title(p)+' · '+money(p.price,p);root.append(b);
+      }
+    }
+  }
 }
 
 function openProduct(id, preview) {
