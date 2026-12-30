@@ -18,6 +18,37 @@
   function render(d){
     body.replaceChildren();
     const counts=d.counts||[],count=(kind,source)=>counts.filter(r=>r.kind===kind&&(!source||source===r.source)).reduce((s,r)=>s+Number(r.n),0);
+    const tools=el('div'),note=el('p','Xizmatlar tekshirilmoqda…','help');
+    const exportButton=el('button','HQ JSON');
+    exportButton.type='button';
+    exportButton.onclick=()=>{
+      const to=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tashkent'}).format(new Date());
+      const data={from:d.from_day,to,counts:counts.map(({source,kind,n})=>({source,kind,n:Number(n)}))};
+      const a=document.createElement('a');
+      a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));
+      a.download='BURANDO-HQ-'+to+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+    };
+    const hq=el('a','Sanjar Business HQ');
+    hq.href='https://sanjar-business-hq.restedcorn32.chatgpt.site';hq.target='_blank';hq.rel='noopener noreferrer';
+    tools.style.cssText='display:flex;gap:12px;flex-wrap:wrap;align-items:center';
+    tools.append(exportButton,hq);body.append(tools,note);
+    const selected=period.value;
+    api('/api/admin/hq-status').then(status=>{
+      const missing=[];
+      for(const [key,label] of [['openai','OpenAI'],['posthog','PostHog']]){
+        if(!status[key]){missing.push(label);continue}
+        const btn=el('button',key==='openai'?'AI tahlili':'PostHog’ga yuborish');
+        btn.type='button';tools.append(btn);
+        btn.onclick=async()=>{
+          if(!confirm(label+' xizmatiga '+selected+' kunlik umumiy hodisalar soni yuborilsinmi? Tarif bo‘yicha xarajat bo‘lishi mumkin.'))return;
+          btn.disabled=true;note.textContent='Yuklanmoqda…';
+          try{const res=await api('/api/admin/hq/'+key+'?days='+selected,{method:'POST'});note.textContent=res.text}
+          catch(err){note.textContent=err.message}finally{btn.disabled=false}
+        }
+      }
+      note.textContent=missing.length?'Sozlanmagan: '+missing.join(', '):'Faqat umumiy raqamlar yuboriladi.';
+    }).catch(()=>{note.textContent='Integratsiyalar holatini tekshirib bo‘lmadi.'});
+
     const g=el('div',null,'metrics');
     for(const [title,value] of [['Kirishlar',count('visit')],['Mahsulot ko‘rildi',count('view')],['Savatga qo‘shildi',count('basket')],['Rasmiylashtirish boshlandi',count('checkout')],['Buyurtmalar',d.orders],['Avans to‘langan',d.deposits],['To‘liq to‘langan',d.paid],['To‘liq to‘langan summa',money(d.paid_usd)]]){
       const part=el('div',null,'metric');part.append(el('span',title),el('strong',value));g.append(part);
@@ -98,3 +129,4 @@
   document.addEventListener('burando:logout',()=>{generation++;body.replaceChildren();queue.replaceChildren();});
   if(adminKey&&typeof orders!=='undefined'&&orders.length) refresh();
 })();
+

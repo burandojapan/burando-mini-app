@@ -64,6 +64,63 @@ def install(app, ns, db, authorized, throttle):
         await db('POST','rpc/burando_count',json=dict(p_source=payload.source,p_kind=payload.kind,p_sku=payload.sku))
         return {'ok': True}
 
+    # All integrations are opt-in, server side, and limited to aggregate counters.
+    import os
+    import httpx
+    import json
+    def settings():
+        return {
+            'openai': bool(os.getenv('OPENAI_API_KEY') and os.getenv('BURANDO_AI_ENABLED')=='1'),
+            'posthog': bool(os.getenv('POSTHOG_PROJECT_TOKEN') and os.getenv('POSTHOG_REGION') in ('eu','us') and os.getenv('BURANDO_POSTHOG_ENABLED')=='1')
+        }
+
+    @app.get('/api/admin/hq-status')
+    async def status(x_admin_key: str=Header(default='')):
+        ns.require_admin_key(x_admin_key)
+        return settings()
+
+    limit = {}
+    @app.post('/api/admin/hq/{provider}')
+    async def insights(provider: Literal['openai','posthog'],days: Literal['1','7','30']='7',x_admin_key: str=Header(default='')):
+        ns.require_admin_key(x_admin_key)
+        if not settings()[provider]:
+            raise HTTPException(409,'Xizmat sozlanmagan.')
+        if time.monotonic()<limit.get(provider,0):
+            raise HTTPException(429,'Bir daqiqadan so‘ng qayta urinib ko‘ring.')
+        limit[provider]=time.monotonic()+60
+        data=await report(days,x_admin_key)
+        values={k:0 for k in ('visit','view','basket','checkout','order','favorite','help','quote_error')}
+        for row in data.get('counts') or []:
+            if row.get('kind') in values:
+                values[row['kind']]+=int(row['n'])
+        values['days']=int(days)
+        try:
+            async with httpx.AsyncClient(timeout=16) as client:
+                if provider=='posthog':
+                    region=os.environ['POSTHOG_REGION']
+                    result=await client.post(f'https://{region}.i.posthog.com/i/v0/e/',json={
+                        'api_key':os.environ['POSTHOG_PROJECT_TOKEN'],'event':'burando_report',
+                        'properties':{**values,'distinct_id':'burando-aggregate','$process_person_profile':False,
+                                      '$geoip_disable':True,'report_from':str(data['from_day'])}})
+                    result.raise_for_status()
+                    if result.json().get('status')!=1:
+                        raise ValueError()
+                    return {'text':'PostHog umumiy hisobotni qabul qildi.'}
+                result=await client.post('https://api.openai.com/v1/responses',
+                    headers={'Authorization':'Bearer '+os.environ['OPENAI_API_KEY']},
+                    json={'model':os.getenv('BURANDO_AI_MODEL') or 'gpt-4.1-mini','store':False,
+                          'max_output_tokens':420,
+                          'instructions':'O‘zbekcha javob ber. BURANDO do‘koni harakatlari bo‘yicha 3 qisqa amaliy tavsiya ber. Raqamlar takroriy hodisalar, noyob odamlar emas. Order to‘lovni anglatmaydi. Sabablarni taxmin sifatida ko‘rsat.',
+                          'input':json.dumps(values)})
+                result.raise_for_status()
+                answer=' '.join(p['text'] for o in result.json()['output'] for p in o.get('content',[]) if p.get('type')=='output_text')
+                if not answer:
+                    raise ValueError()
+                return {'text':answer}
+        except (httpx.HTTPError,ValueError,KeyError,TypeError,AttributeError):
+            raise HTTPException(502,'Xizmat javobini tekshirib bo‘lmadi.') from None
+
+
     @app.get('/api/admin/shop-report')
     async def report(days: Literal['1','7','30']='7', x_admin_key: str=Header(default='')):
         ns.require_admin_key(x_admin_key)
@@ -115,3 +172,4 @@ def install(app, ns, db, authorized, throttle):
         if not rows:
             raise HTTPException(404)
         return {'ok': True}
+
