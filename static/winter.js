@@ -1,5 +1,5 @@
 (() => {
-  // One campaign, scheduled in Tashkent time.
+  const snowEnd=Date.parse('2027-01-05T00:00:00+09:00');
   const now=Date.now(), end=Date.parse('2027-01-11T00:00:00+05:00');
   if(now<Date.parse('2026-12-29T00:00:00+05:00') || now>=end || !window.HTMLDialogElement) return;
   const $=s=>document.querySelector(s), body=document.body;
@@ -44,7 +44,7 @@
     body.classList.toggle('nyOff',!snow);
     toggle.setAttribute('aria-pressed',String(snow));
     toggle.setAttribute('aria-label',t('Qor yog‘ishi','Снегопад'));
-    $('#nySlash').style.display=snow?'none':'';
+    toggle.querySelector('#nySlash').style.display=snow?'none':'';
     $('#nyPlay b').textContent=t('Yangi yil muborak!','С Новым годом!');
     $('#nyPlay span').textContent=(step===4?t('Mening qorbolam','Мой снеговик'):step?t('Davom etish','Продолжить'):t('Qorbola yasash','Слепить снеговика'))+'  ›';
     $('#nyArt > g:last-child').innerHTML=figure(4);
@@ -70,9 +70,23 @@
   const watch=new MutationObserver(draw);
   watch.observe($('#langBtn'),{childList:true,characterData:true,subtree:true});
   draw();
+  function stopSnow(){
+    if(Date.now()<snowEnd)return;
+    clearTimeout(snowTimer);
+    document.removeEventListener('visibilitychange',stopSnow);
+    window.removeEventListener('pageshow',stopSnow);
+    snow=false;
+    body.classList.add('nyOff');
+    toggle.remove();
+    $('#nySky')?.remove();
+  }
+  const snowTimer=setTimeout(stopSnow,Math.max(0,snowEnd-Date.now()));
+  document.addEventListener('visibilitychange',stopSnow);
+  window.addEventListener('pageshow',stopSnow);
+  stopSnow();
   const timer=setInterval(()=>{
     if(Date.now()<end)return;
     clearInterval(timer);watch.disconnect();dialog.close();dialog.remove();
-    $('#ny').remove();$('#nySky').remove();body.classList.remove('nySeason','nyOff');
+    $('#ny').remove();$('#nySky')?.remove();body.classList.remove('nySeason','nyOff');
   },60000);
 })();
